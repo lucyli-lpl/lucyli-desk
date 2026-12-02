@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, LogOut, Send } from 'lucide-react';
 import type { BotReply } from '../data/persona';
 
-export type HomeMood = 'listen' | 'think' | 'talk' | 'wake';
+/** What the conversation needs from her right now; 'idle' leaves her free to look around or do her own thing. */
+export type HomeMood = 'idle' | 'think' | 'talk' | 'talk-front' | 'wake';
 
 export interface HomeMessage {
   id: string;
@@ -36,19 +37,46 @@ const SEAT = { left: 448, bottom: 70, height: 360 };
  */
 const PROPS = [
   { id: 'manuscript', label: '手稿', question: '她写什么样的小说？', left: 66, bottom: 230, width: 128, aspect: 395 / 420 },
-  { id: 'plush', label: '毛绒玩偶', question: '她在琢磨什么 AI 硬件？', left: 150, bottom: 492, width: 150, aspect: 306 / 417 },
+  { id: 'plush', label: '毛绒玩偶', question: '她在琢磨什么 AI 硬件？', left: 300, bottom: 908, width: 116, aspect: 306 / 417 },
   { id: 'frame', label: '相框', question: '说说她的背景？', left: 232, bottom: 622, width: 122, aspect: 298 / 374 },
   { id: 'laptop', label: '电脑', question: '她最近在做什么 AI 项目？', left: 1440, bottom: 532, width: 175, aspect: 360 / 440 },
   { id: 'shoes', label: '跑鞋', question: '她的一天是怎么过的？', left: 36, bottom: 905, width: 172, aspect: 296 / 454 },
   { id: 'mailbox', label: '信箱', question: '怎么联系她？', left: 74, bottom: 358, width: 100, aspect: 358 / 359 },
 ] as const;
 
-const SPRITE: Record<HomeMood, string> = {
-  listen: '/pet/sit-listen.webp',
+/** Her little corner: a low tray within arm's reach of the cushion. Decor only, not clickable. */
+const CORNER = [
+  { id: 'tray', left: 772, bottom: 912, width: 150, aspect: 267 / 400 },
+  { id: 'notebook', left: 796, bottom: 850, width: 40, aspect: 319 / 273 },
+  { id: 'eggtarts', left: 836, bottom: 853, width: 74, aspect: 264 / 406 },
+] as const;
+
+type Gaze = 'right' | 'front' | 'left';
+type Activity = 'write' | 'hug' | 'eggtart';
+
+/** All seated sprites share one framing, so swapping them only changes what moved. */
+const SEATED = {
+  right: '/pet/sit-listen.webp',
+  front: '/pet/sit-front.webp',
+  left: '/pet/sit-left.webp',
+  blink: '/pet/sit-blink.webp',
   think: '/pet/sit-think.webp',
   talk: '/pet/sit-talk.webp',
+  'talk-front': '/pet/sit-talk-front.webp',
   wake: '/pet/sit-wake.webp',
+  hug: '/pet/sit-hug.webp',
+  eggtart: '/pet/sit-eggtart.webp',
+} as const;
+/** Lying on her stomach in front of the cushion, writing in her notebook. */
+const LIE = { left: 470, bottom: 908, height: 220 };
+
+const ACTIVITY_LABEL: Record<Activity, string> = {
+  write: 'Lucia 趴着在本子上写写画画',
+  hug: 'Lucia 抱着毛绒发呆',
+  eggtart: 'Lucia 在吃蛋挞',
 };
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Her signature cobalt speech-bubble hair clip, as a small inline icon. */
 function ClipIcon({ className }: { className?: string }) {
@@ -92,8 +120,25 @@ export function LuciaHome({
   const { w, h } = useViewport();
   const [input, setInput] = useState('');
   const [hoverProp, setHoverProp] = useState<string | null>(null);
+  const [gaze, setGaze] = useState<Gaze>('right');
+  const [blink, setBlink] = useState(false);
+  const [activity, setActivity] = useState<Activity | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const luciaRef = useRef<HTMLDivElement | null>(null);
+
+  // Attention bookkeeping, kept in refs so the timers below never go stale.
+  const lastAttentionRef = useRef(Date.now());
+  const typingAtRef = useRef(0);
+  const glanceUntilRef = useRef(0);
+  const keyCountRef = useRef(0);
+  const lastActivityRef = useRef<Activity | null>(null);
+  const activityRef = useRef<Activity | null>(null);
+  activityRef.current = activity;
+  const moodRef = useRef(mood);
+  moodRef.current = mood;
+  const inputValRef = useRef('');
+  inputValRef.current = input;
 
   // Scale the room to cover the viewport, centred.
   const scale = Math.max(w / STAGE_W, h / STAGE_H);
@@ -129,7 +174,127 @@ export function LuciaHome({
     if (!text.trim()) return;
     onAsk(text);
     setInput('');
+    setActivity(null);
+    lastAttentionRef.current = Date.now();
   };
+
+  /** Anything the visitor does that she should notice: stop her own business and look. */
+  const payAttention = (look: Gaze) => {
+    lastAttentionRef.current = Date.now();
+    if (activityRef.current) setActivity(null);
+    setGaze(look);
+  };
+
+  // While she is speaking or thinking she drops whatever she was doing.
+  useEffect(() => {
+    if (mood !== 'idle') setActivity(null);
+  }, [mood]);
+
+  // Eyes follow the cursor around the room (three head directions), unless the visitor is typing.
+  useEffect(() => {
+    if (isNarrow) return;
+    const onMove = (e: MouseEvent) => {
+      const el = luciaRef.current;
+      if (!el || activityRef.current) return;
+      const now = Date.now();
+      if (now - typingAtRef.current < 2500 || now < glanceUntilRef.current) return;
+      const r = el.getBoundingClientRect();
+      const hx = r.left + r.width * 0.55;
+      const dx = e.clientX - hx;
+      setGaze((g) => {
+        if (dx > 160) return 'right';
+        if (dx < -160) return 'left';
+        if (Math.abs(dx) < 110) return 'front';
+        return g;
+      });
+    };
+    window.addEventListener('mousemove', onMove);
+    return () => window.removeEventListener('mousemove', onMove);
+  }, [isNarrow]);
+
+  // Blinking, and every now and then a glance at the shelf so she never just stares.
+  useEffect(() => {
+    let t: number;
+    const loop = () => {
+      t = window.setTimeout(() => {
+        setBlink(true);
+        window.setTimeout(() => setBlink(false), 130);
+        loop();
+      }, rand(2600, 5200));
+    };
+    loop();
+    const glance = window.setInterval(() => {
+      if (activityRef.current || moodRef.current !== 'idle') return;
+      if (Date.now() - typingAtRef.current < 4000) return;
+      glanceUntilRef.current = Date.now() + 1400;
+      setGaze('left');
+      window.setTimeout(() => setGaze('front'), 1400);
+    }, rand(9000, 15000));
+    return () => {
+      window.clearTimeout(t);
+      window.clearInterval(glance);
+    };
+  }, []);
+
+  // Typing: watch the input while keys are coming in, look up at you once they pause.
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (!typingAtRef.current || moodRef.current !== 'idle') return;
+      const quiet = Date.now() - typingAtRef.current;
+      if (quiet > 1500 && quiet < 2600 && inputValRef.current.trim()) setGaze('front');
+    }, 300);
+    return () => window.clearInterval(t);
+  }, []);
+
+  // Left alone for a while, she gets on with her own little things.
+  useEffect(() => {
+    if (!settled) return;
+    const t = window.setInterval(() => {
+      if (activityRef.current || moodRef.current !== 'idle') return;
+      if (inputValRef.current.trim()) return;
+      if (Date.now() - lastAttentionRef.current < 7000) return;
+      const options = (['write', 'hug', 'eggtart'] as Activity[]).filter((a) => a !== lastActivityRef.current);
+      const next = options[Math.floor(Math.random() * options.length)];
+      lastActivityRef.current = next;
+      setActivity(next);
+      window.setTimeout(() => {
+        setActivity((cur) => (cur === next ? null : cur));
+        lastAttentionRef.current = Date.now() - 3000;
+      }, rand(9000, 13000));
+    }, 1500);
+    return () => window.clearInterval(t);
+  }, [settled]);
+
+  const onType = () => {
+    typingAtRef.current = Date.now();
+    payAttention('right');
+    keyCountRef.current += 1;
+    if (keyCountRef.current % 3 === 0) {
+      luciaRef.current?.animate(
+        [{ transform: 'translateY(0)' }, { transform: 'translateY(3px)' }, { transform: 'translateY(0)' }],
+        { duration: 280, easing: 'ease-out' }
+      );
+    }
+  };
+
+  // Which drawing to show.
+  const lying = mood === 'idle' && activity === 'write';
+  const seatedKey: keyof typeof SEATED =
+    mood !== 'idle'
+      ? mood
+      : activity === 'hug'
+        ? 'hug'
+        : activity === 'eggtart'
+          ? 'eggtart'
+          : blink && gaze === 'front'
+            ? 'blink'
+            : gaze;
+  const hidden = new Set<string>([
+    ...(lying ? ['notebook'] : []),
+    ...(mood === 'idle' && activity === 'hug' ? ['plush'] : []),
+  ]);
+  const luciaLabel =
+    mood === 'think' ? 'Lucia 正在想' : mood.startsWith('talk') ? 'Lucia 正在说话' : activity ? ACTIVITY_LABEL[activity] : 'Lucia';
 
   const luciaStyle = isNarrow
     ? { left: 12, bottom: `calc(62vh + 6px)`, height: 150 }
@@ -151,7 +316,7 @@ export function LuciaHome({
 
       {/* Clickable props around the room (wide screens only; on phones the room is cropped) */}
       {!isNarrow &&
-        PROPS.map((p) => {
+        PROPS.filter((p) => !hidden.has(p.id)).map((p) => {
           const w = p.width * scale;
           const hgt = w * p.aspect;
           const left = stageLeft + p.left * scale;
@@ -191,17 +356,48 @@ export function LuciaHome({
           );
         })}
 
-      {/* Lucia on her cushion */}
-      <img
-        key={mood}
-        src={SPRITE[mood]}
-        alt={mood === 'think' ? 'Lucia 正在想' : mood === 'talk' ? 'Lucia 正在说话' : 'Lucia'}
-        draggable={false}
-        className={`pet-anim pointer-events-none absolute w-auto select-none drop-shadow-[0_3px_4px_rgba(43,35,32,0.12)] ${
-          settled ? 'animate-pet-sway-soft' : 'animate-pet-turn-in'
-        }`}
-        style={luciaStyle}
-      />
+      {/* Her corner: tray, notebook and egg tarts */}
+      {!isNarrow &&
+        CORNER.filter((c) => !hidden.has(c.id)).map((c) => {
+          const w = c.width * scale;
+          const hgt = w * c.aspect;
+          return (
+            <img
+              key={c.id}
+              src={`/home/props/${c.id}.webp`}
+              alt=""
+              draggable={false}
+              className="pointer-events-none absolute select-none drop-shadow-[0_2px_2px_rgba(43,35,32,0.08)]"
+              style={{ left: stageLeft + c.left * scale, top: stageTop + c.bottom * scale - hgt, width: w, height: hgt }}
+            />
+          );
+        })}
+
+      {/* Lucia */}
+      {lying && !isNarrow ? (
+        <img
+          src="/pet/lie-write.webp"
+          alt={luciaLabel}
+          draggable={false}
+          className="pet-anim animate-pet-sway-soft pointer-events-none absolute w-auto select-none drop-shadow-[0_3px_4px_rgba(43,35,32,0.12)]"
+          style={{
+            left: stageLeft + LIE.left * scale,
+            top: stageTop + LIE.bottom * scale - LIE.height * scale,
+            height: LIE.height * scale,
+          }}
+        />
+      ) : (
+        <div ref={luciaRef} className="pointer-events-none absolute" style={luciaStyle}>
+          <img
+            src={SEATED[seatedKey]}
+            alt={luciaLabel}
+            draggable={false}
+            className={`pet-anim h-full w-auto select-none drop-shadow-[0_3px_4px_rgba(43,35,32,0.12)] ${
+              settled ? 'animate-pet-sway-soft' : 'animate-pet-turn-in'
+            }`}
+          />
+        </div>
+      )}
 
       {/* Chat: a giant version of her speech-bubble hair clip, drawn in the room's own style */}
       <div
@@ -308,7 +504,13 @@ export function LuciaHome({
           <input
             ref={inputRef}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value);
+              onType();
+            }}
+            onCompositionUpdate={onType}
+            onFocus={() => payAttention('right')}
+            onPointerDown={() => payAttention('right')}
             placeholder="问点关于 Pinlu 的事..."
             className="flex-1 bg-transparent text-[14px] placeholder:text-[#2B2320]/40 focus:outline-none"
           />

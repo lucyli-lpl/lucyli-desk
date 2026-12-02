@@ -42,7 +42,38 @@ const BOX_H = 140;
 const PET_FLOOR_OFFSET = BOX_H + 22;
 const IDLE_SLEEP_MS = 30000;
 const ACTIVITY_MS = 18000;
-const PRELOAD = ['/pet/pull.webp', '/pet/sit-listen.webp', '/pet/sit-think.webp', '/pet/sit-talk.webp', '/pet/sit-wake.webp', '/home/room-day.webp', '/home/room-night.webp'];
+const PRELOAD = [
+  '/pet/pull.webp',
+  ...['listen', 'front', 'left', 'blink', 'think', 'talk', 'talk-front', 'wake', 'hug', 'eggtart'].map((k) => `/pet/sit-${k}.webp`),
+  '/pet/lie-write.webp',
+  '/home/room-day.webp',
+  '/home/room-night.webp',
+  ...['tray', 'notebook', 'eggtarts'].map((k) => `/home/props/${k}.webp`),
+];
+
+/**
+ * Split a reply into two or three breaths, the way people actually talk:
+ * at sentence ends, grouped so the pieces come out roughly even.
+ */
+function splitReply(text: string): string[] {
+  const sentences = text.match(/[^。！？!?；]+[。！？!?；]?/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
+  if (sentences.length <= 1) return [text];
+  const parts = Math.min(3, sentences.length);
+  const target = text.length / parts;
+  const out: string[] = [];
+  let cur = '';
+  for (const s of sentences) {
+    if (cur && cur.length + s.length / 2 > target && out.length < parts - 1) {
+      out.push(cur);
+      cur = '';
+    }
+    cur += s;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -97,7 +128,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
 
   const [showGreeting, setShowGreeting] = useState(false);
   const [phase, setPhase] = useState<Phase>('desk');
-  const [homeMood, setHomeMood] = useState<HomeMood>('listen');
+  const [homeMood, setHomeMood] = useState<HomeMood>('idle');
   const [homeNight, setHomeNight] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
 
@@ -310,7 +341,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   const flashHomeMood = (next: HomeMood, ms: number) => {
     if (homeMoodTimerRef.current) window.clearTimeout(homeMoodTimerRef.current);
     setHomeMood(next);
-    homeMoodTimerRef.current = window.setTimeout(() => setHomeMood('listen'), ms);
+    homeMoodTimerRef.current = window.setTimeout(() => setHomeMood('idle'), ms);
   };
 
   // ----- entering and leaving Lucia's home -----
@@ -326,7 +357,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     const night = r.scene === 'night' || r.scene === 'sleep';
     setHomeNight(night);
     if (r.scene === 'sleep') flashHomeMood('wake', 2200);
-    else setHomeMood('listen');
+    else setHomeMood('idle');
 
     if (prefersReducedMotion()) {
       setPhase('home');
@@ -346,6 +377,10 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
 
   const leaveHome = (after?: () => void) => {
     if (phaseRef.current !== 'home') return;
+    replyRunRef.current += 1;
+    answeringRef.current = false;
+    setIsThinking(false);
+    setHomeMood('idle');
     afterLeaveRef.current = after ?? null;
     lastInteractRef.current = Date.now();
     if (prefersReducedMotion() || !snapshotRef.current) {
@@ -385,26 +420,50 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     });
   }, [phase]);
 
-  const askQuestion = (text: string) => {
+  // Bumped whenever a reply should stop (she was asked again, or the visitor left).
+  const replyRunRef = useRef(0);
+  const answeringRef = useRef(false);
+
+  const askQuestion = async (text: string) => {
     const clean = text.trim();
-    if (!clean || isThinking) return;
+    if (!clean || answeringRef.current) return;
+    answeringRef.current = true;
+    const run = ++replyRunRef.current;
+    const alive = () => replyRunRef.current === run;
     lastInteractRef.current = Date.now();
     stopActivity();
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: clean }]);
-    setIsThinking(true);
     if (homeMoodTimerRef.current) window.clearTimeout(homeMoodTimerRef.current);
-    setHomeMood('think');
 
-    window.setTimeout(() => {
-      const reply = generatePersonaReply(clean);
+    // She thinks first...
+    setIsThinking(true);
+    setHomeMood('think');
+    const reply = generatePersonaReply(clean);
+    const parts = splitReply(reply.text);
+    await sleep(900 + Math.min(700, clean.length * 12));
+
+    // ...then says it in a few breaths, sometimes turning to look at you.
+    for (let i = 0; i < parts.length && alive(); i++) {
+      const last = i === parts.length - 1;
+      setIsThinking(false);
       setMessages((prev) => [
         ...prev,
-        { id: `b-${Date.now()}`, role: 'bot', text: reply.text, action: reply.action },
+        { id: `b-${Date.now()}-${i}`, role: 'bot', text: parts[i], action: last ? reply.action : undefined },
       ]);
+      setHomeMood(i % 2 === 0 ? 'talk' : 'talk-front');
+      await sleep(Math.max(900, Math.min(2400, parts[i].length * 45)));
+      if (!last && alive()) {
+        setIsThinking(true);
+        await sleep(420);
+      }
+    }
+    if (alive()) {
       setIsThinking(false);
-      flashHomeMood('talk', 2200);
-    }, 700);
+      flashHomeMood('talk-front', 1200);
+    }
+    answeringRef.current = false;
   };
+
 
   /** Stroking her (moving the cursor back and forth over her) makes her happy; hovering wakes her. */
   const handlePetting = (e: React.MouseEvent) => {
