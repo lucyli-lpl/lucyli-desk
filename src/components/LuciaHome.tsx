@@ -23,6 +23,8 @@ interface LuciaHomeProps {
   onLeave: () => void;
   /** True while the curtain is still moving; the chat waits until she has turned around. */
   settled: boolean;
+  /** True while she is up on the curtain pulling it down, so she is not also on her cushion. */
+  arriving: boolean;
 }
 
 /** Room artwork is drawn at 1672 x 941; everything in the room is placed in these units. */
@@ -116,6 +118,7 @@ export function LuciaHome({
   onAction,
   onLeave,
   settled,
+  arriving,
 }: LuciaHomeProps) {
   const { w, h } = useViewport();
   const [input, setInput] = useState('');
@@ -158,8 +161,14 @@ export function LuciaHome({
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [messages, isThinking]);
 
+  // She turns around to face you the moment the curtain is gone.
+  const [turning, setTurning] = useState(false);
   useEffect(() => {
-    if (settled) inputRef.current?.focus({ preventScroll: true });
+    if (!settled) return;
+    inputRef.current?.focus({ preventScroll: true });
+    setTurning(true);
+    const t = window.setTimeout(() => setTurning(false), 600);
+    return () => window.clearTimeout(t);
   }, [settled]);
 
   useEffect(() => {
@@ -393,7 +402,7 @@ export function LuciaHome({
             alt={luciaLabel}
             draggable={false}
             className={`pet-anim h-full w-auto select-none drop-shadow-[0_3px_4px_rgba(43,35,32,0.12)] ${
-              settled ? 'animate-pet-sway-soft' : 'animate-pet-turn-in'
+              turning ? 'animate-pet-turn-in' : arriving ? 'opacity-0' : 'animate-pet-sway-soft'
             }`}
           />
         </div>

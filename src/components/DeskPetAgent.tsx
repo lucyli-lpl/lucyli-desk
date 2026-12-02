@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { generatePersonaReply, PINLU_PERSONA } from '../data/persona';
+import { clothSupported, runCloth } from '../lib/cloth';
 import { captureDesktop, runCurtain } from '../lib/curtain';
 import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
 
@@ -18,7 +19,7 @@ import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
  */
 
 type PetMood = 'idle' | 'walk' | 'sleep' | 'drag' | 'happy' | 'activity';
-type Phase = 'desk' | 'entering' | 'home' | 'leaving';
+type Phase = 'desk' | 'entering' | 'tearing' | 'home' | 'leaving';
 type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run';
 type RoutineScene = 'run' | 'desk' | 'night' | 'sleep';
 
@@ -392,33 +393,113 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     setPhase('leaving');
   };
 
-  // Drive the curtain whenever we are between the two worlds.
-  useEffect(() => {
-    if (phase !== 'entering' && phase !== 'leaving') return;
+  // Drive the transition whenever we are between the two worlds. Layout effect, so the
+  // cloth is on screen before the room underneath is ever painted.
+  useLayoutEffect(() => {
+    if (phase !== 'entering' && phase !== 'leaving' && phase !== 'tearing') return;
     const canvas = canvasRef.current;
     const snapshot = snapshotRef.current;
     if (!canvas || !snapshot) {
-      setPhase(phase === 'entering' ? 'home' : 'desk');
+      setPhase(phase === 'leaving' ? 'desk' : 'home');
       return;
     }
-    return runCurtain({
+    const onDone = () => {
+      if (luciaPullRef.current) luciaPullRef.current.style.opacity = '0';
+      if (phase === 'leaving') {
+        setPhase('desk');
+        flashMood('happy', 1200);
+        const after = afterLeaveRef.current;
+        afterLeaveRef.current = null;
+        if (after) window.setTimeout(after, 120);
+      } else {
+        setPhase('home');
+      }
+    };
+
+    if (!clothSupported()) {
+      if (phase === 'tearing') {
+        setPhase('home');
+        return;
+      }
+      return runCurtain({
+        canvas,
+        snapshot,
+        pullSprite: pullImgRef.current,
+        mode: phase === 'entering' ? 'open' : 'close',
+        onDone,
+      });
+    }
+
+    const handle = runCloth({
       canvas,
       snapshot,
-      pullSprite: pullImgRef.current,
-      mode: phase === 'entering' ? 'open' : 'close',
-      onDone: () => {
-        if (phase === 'entering') {
-          setPhase('home');
-        } else {
-          setPhase('desk');
-          flashMood('happy', 1200);
-          const after = afterLeaveRef.current;
-          afterLeaveRef.current = null;
-          if (after) window.setTimeout(after, 120);
+      mode: phase === 'entering' ? 'lucia' : phase === 'tearing' ? 'manual' : 'close',
+      grab: tearGrabRef.current ?? undefined,
+      onGrip: (p) => {
+        const el = luciaPullRef.current;
+        if (!el) return;
+        if (!p) {
+          el.style.opacity = '0';
+          return;
         }
+        el.style.opacity = '1';
+        el.style.transform = `translate(${p.x - el.offsetWidth / 2}px, ${p.y - el.offsetHeight * 0.035}px)`;
       },
+      onDone,
+      onAbort: () => setPhase('desk'),
     });
+    return handle.cancel;
   }, [phase]);
+
+  // The visitor can also tear the desktop open themselves: drag on an empty patch of wallpaper.
+  const tearGrabRef = useRef<{ x: number; y: number } | null>(null);
+  const luciaPullRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    let down: { x: number; y: number } | null = null;
+    let last = { x: 0, y: 0 };
+    let capturing = false;
+    const onDown = (e: PointerEvent) => {
+      if (phaseRef.current !== 'desk') return;
+      const t = e.target as HTMLElement | null;
+      if (!t || !t.classList.contains('macos-wallpaper')) return;
+      down = { x: e.clientX, y: e.clientY };
+      last = { ...down };
+    };
+    const onMove = async (e: PointerEvent) => {
+      if (!down) return;
+      last = { x: e.clientX, y: e.clientY };
+      if (capturing || Math.hypot(last.x - down.x, last.y - down.y) < 16) return;
+      capturing = true;
+      stopActivity();
+      setShowGreeting(false);
+      const snap = await captureDesktop();
+      capturing = false;
+      if (!snap || !down || phaseRef.current !== 'desk') {
+        down = null;
+        return;
+      }
+      snapshotRef.current = snap;
+      tearGrabRef.current = { ...last };
+      down = null;
+      const r = getRoutine();
+      setRoutine(r);
+      setHomeNight(r.scene === 'night' || r.scene === 'sleep');
+      setHomeMood(r.scene === 'sleep' ? 'wake' : 'idle');
+      setPhase('tearing');
+    };
+    const onUp = () => {
+      if (!capturing) down = null;
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, []);
 
   // Bumped whenever a reply should stop (she was asked again, or the visitor left).
   const replyRunRef = useRef(0);
@@ -535,12 +616,22 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
           onAction={(appId) => leaveHome(() => onOpenApp(appId))}
           onLeave={() => leaveHome()}
           settled={phase === 'home'}
+          arriving={phase === 'entering'}
         />
-        {(phase === 'entering' || phase === 'leaving') && (
+        {(phase === 'entering' || phase === 'leaving' || phase === 'tearing') && (
           <canvas
             ref={canvasRef}
             aria-hidden="true"
-            className="pointer-events-auto fixed inset-0 z-[90]"
+            className={`fixed inset-0 z-[90] ${phase === 'tearing' ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-auto'}`}
+          />
+        )}
+        {phase === 'entering' && (
+          <img
+            ref={luciaPullRef}
+            src="/pet/pull.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none fixed left-0 top-0 z-[91] h-[210px] w-auto opacity-0 drop-shadow-[0_4px_6px_rgba(43,35,32,0.2)]"
           />
         )}
       </>
@@ -591,7 +682,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
             </button>
           </div>
           <p className="text-[12px] leading-relaxed text-stone-700">{PINLU_PERSONA.greeting}</p>
-          <div className="mt-2 text-[11px] font-medium text-[#2F5DA8]">点我去我家坐坐，也可以把我拎起来</div>
+          <div className="mt-2 text-[11px] font-medium text-[#2F5DA8]">点我去我家坐坐，也可以直接把桌面撕开</div>
         </div>
       )}
 
