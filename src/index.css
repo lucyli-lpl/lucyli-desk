@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+  }
+}
+
+/* Enforce single custom Figma-style cursor across desktop (prevent native grab/pointer overlap) */
+*, *::before, *::after {
+  cursor: none !important;
+}
+
+input, textarea, select {
+  cursor: text !important;
+}
+
+/* Warm ivory & morning-sunlight editorial desktop canvas (replaces cool gray cast) */
+.macos-wallpaper {
+  background:
+    radial-gradient(ellipse 60% 50% at 14% 18%, rgba(255, 252, 245, 0.96) 0%, rgba(255, 252, 245, 0) 65%),
+    radial-gradient(ellipse 55% 48% at 86% 16%, rgba(254, 226, 195, 0.42) 0%, rgba(254, 226, 195, 0) 62%),
+    radial-gradient(ellipse 52% 52% at 78% 86%, rgba(253, 230, 188, 0.36) 0%, rgba(253, 230, 188, 0) 60%),
+    radial-gradient(ellipse 48% 44% at 18% 84%, rgba(226, 238, 252, 0.34) 0%, rgba(226, 238, 252, 0) 62%),
+    linear-gradient(155deg, #fcfaf6 0%, #f7f2e9 52%, #f4ede2 100%);
+}
+
+/* Warm delicate dot matrix */
+.desktop-grid {
+  background-image: radial-gradient(rgba(120, 96, 68, 0.055) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Apple Liquid Glass (macOS 26/27 inspired specular frosted glass) */
+.liquid-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 252, 247, 0.44) 55%,
+    rgba(255, 255, 255, 0.56) 100%
+  );
+  backdrop-filter: blur(28px) saturate(195%) brightness(1.03);
+  -webkit-backdrop-filter: blur(28px) saturate(195%) brightness(1.03);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.45),
+    inset 1px 0 1px rgba(255, 255, 255, 0.5),
+    0 18px 44px -10px rgba(84, 65, 42, 0.16),
+    0 2px 6px rgba(84, 65, 42, 0.06);
+}
+
+.liquid-glass-subtle {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 250, 0.76) 0%,
+    rgba(252, 248, 242, 0.52) 100%
+  );
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow:
+    inset 0 -0.5px 0 rgba(120, 96, 68, 0.08),
+    0 1px 10px rgba(84, 65, 42, 0.04);
+}
+
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pet-breathe {
+  0%, 100% {
+    transform: scaleY(1) scaleX(1);
+  }
+  50% {
+    transform: scaleY(0.96) scaleX(1.03);
+  }
+}
+
+@keyframes pet-walk-bob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-3.5px) rotate(-2deg);
+  }
+  75% {
+    transform: translateY(-3.5px) rotate(2deg);
+  }
+}
+
+@keyframes pet-leg-left {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(-14deg);
+  }
+}
+
+@keyframes pet-leg-right {
+  0%, 100% {
+    transform: translateY(-3px) rotate(14deg);
+  }
+  50% {
+    transform: translateY(0px) rotate(0deg);
+  }
+}
+
+@keyframes pet-tail-wag {
+  0%, 100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes pet-dangle {
+  0%, 100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes pet-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 4px) scale(0.75);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -18px) scale(1.1);
+  }
+}
+
+.animate-float-gentle {
+  animation: float-gentle 3.8s ease-in-out infinite;
+}
+
+.animate-pet-breathe {
+  transform-origin: center bottom;
+  animation: pet-breathe 2.8s ease-in-out infinite;
+}
+
+.animate-pet-walk {
+  transform-origin: center bottom;
+  animation: pet-walk-bob 0.42s ease-in-out infinite;
+}
+
+.animate-pet-dangle {
+  transform-origin: center top;
+  animation: pet-dangle 0.32s ease-in-out infinite;
+}
+
+.animate-pet-tail {
+  transform-origin: 18px 46px;
+  animation: pet-tail-wag 1.8s ease-in-out infinite;
+}
+
+.animate-pet-leg-l {
+  transform-origin: 27px 54px;
+  animation: pet-leg-left 0.42s ease-in-out infinite;
+}
+
+.animate-pet-leg-r {
+  transform-origin: 41px 54px;
+  animation: pet-leg-right 0.42s ease-in-out infinite;
+}
+
+.animate-pet-zzz {
+  animation: pet-zzz 2.2s ease-out infinite;
+}
+
+.liquid-glass-pill {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(255, 251, 245, 0.52) 100%
+  );
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+    0 4px 14px rgba(84, 65, 42, 0.08);
+}
