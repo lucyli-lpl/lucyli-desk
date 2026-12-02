@@ -50,6 +50,24 @@ const SPRITE: Record<HomeMood, string> = {
   wake: '/pet/sit-wake.webp',
 };
 
+/** Her signature cobalt speech-bubble hair clip, as a small inline icon. */
+function ClipIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 28 24" className={className} aria-hidden="true">
+      <path
+        d="M5 2.5 H23 A3.5 3.5 0 0 1 26.5 6 V13 A3.5 3.5 0 0 1 23 16.5 H12 L6.5 21.5 L7.5 16.5 H5 A3.5 3.5 0 0 1 1.5 13 V6 A3.5 3.5 0 0 1 5 2.5 Z"
+        fill="#2F5DA8"
+        stroke="#2B2320"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="9" cy="9.5" r="1.6" fill="#fff" />
+      <circle cx="14" cy="9.5" r="1.6" fill="#fff" />
+      <circle cx="19" cy="9.5" r="1.6" fill="#fff" />
+    </svg>
+  );
+}
+
 function useViewport() {
   const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
@@ -85,9 +103,11 @@ export function LuciaHome({
   const stageTop = (h - stageH) / 2;
   const isNarrow = w < 820;
 
-  // Chat panel sits on the empty wall, to the right of Lucia's cushion.
-  const panelLeft = Math.max(16, stageLeft + 790 * scale);
-  const panelWidth = Math.min(440, w - panelLeft - 24);
+  // The chat bubble floats on the wall to the upper right of Lucia, its tail pointing at her.
+  const bubbleLeft = Math.max(16, stageLeft + 760 * scale);
+  const bubbleWidth = Math.min(600, w - bubbleLeft - 32);
+  const bubbleTop = Math.max(24, stageTop + 70 * scale);
+  const bubbleHeight = Math.min(stageTop + 690 * scale - bubbleTop, h - bubbleTop - 24);
 
   useLayoutEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -183,44 +203,60 @@ export function LuciaHome({
         style={luciaStyle}
       />
 
-      {/* Chat */}
+      {/* Chat: a giant version of her speech-bubble hair clip, drawn in the room's own style */}
       <div
-        className={`liquid-glass absolute flex flex-col overflow-hidden rounded-[24px] transition-all duration-500 ${
+        className={`absolute flex flex-col rounded-[30px] border-[2.5px] border-[#2B2320] bg-[#FFFBF3] text-[#2B2320] shadow-[0_6px_0_rgba(43,35,32,0.14)] transition-all duration-500 ${
           settled ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
         }`}
         style={
           isNarrow
             ? { left: 12, right: 12, bottom: 12, height: '62vh' }
-            : { left: panelLeft, width: panelWidth, top: '9vh', height: 'min(600px, 74vh)' }
+            : { left: bubbleLeft, width: bubbleWidth, top: bubbleTop, height: bubbleHeight }
         }
       >
-        <div className="flex items-center justify-between border-b border-black/[0.06] bg-white/45 px-4 py-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-stone-900">
-              <span className="h-2 w-2 rounded-full bg-[#2F5DA8]" />
-              Lucia 的家
-            </div>
-            <div className="text-[10.5px] text-stone-500">
-              {night ? '上海这会儿是晚上，她刚被你叫醒' : '坐下聊聊 Pinlu 吧'}
+        {/* Tail pointing down-left at Lucia */}
+        {!isNarrow && (
+          <svg
+            aria-hidden="true"
+            width="58"
+            height="46"
+            viewBox="0 0 58 46"
+            className="pointer-events-none absolute"
+            style={{ left: -38, bottom: 52 }}
+          >
+            <path d="M58 4 C44 10, 22 22, 2 42 C20 40, 42 32, 58 26" fill="#FFFBF3" />
+            <path d="M58 4 C44 10, 22 22, 2 42 C20 40, 42 32, 58 26" fill="none" stroke="#2B2320" strokeWidth="2.5" strokeLinejoin="round" />
+            <rect x="55.5" y="4" width="4" height="22" fill="#FFFBF3" />
+          </svg>
+        )}
+
+        <div className="flex items-center justify-between px-6 pb-2 pt-5">
+          <div className="flex items-center gap-2">
+            <ClipIcon className="h-6 w-7" />
+            <div>
+              <div className="text-[15px] font-bold tracking-[-0.01em]">Lucia</div>
+              <div className="text-[11.5px] text-[#2B2320]/55">
+                {night ? '上海这会儿是晚上，她刚被你叫醒' : '坐下聊聊 Pinlu 吧'}
+              </div>
             </div>
           </div>
           <button
             onClick={onLeave}
-            className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-1 text-[11px] font-medium text-stone-700 transition hover:bg-stone-900 hover:text-white"
+            className="inline-flex items-center gap-1 rounded-full border-2 border-[#2B2320] bg-[#F6EFE3] px-3 py-1 text-[12px] font-semibold transition hover:-translate-y-0.5 hover:bg-[#F3E2C7]"
           >
-            <LogOut className="h-3 w-3" />
+            <LogOut className="h-3.5 w-3.5" />
             回到桌面
           </button>
         </div>
 
-        <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3 select-text">
+        <div className="mx-6 border-t-2 border-dashed border-[#2B2320]/15" />
+
+        <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4 select-text">
           {messages.map((m) => (
             <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
               <div
-                className={`max-w-[86%] rounded-2xl px-3 py-2 text-[12.5px] leading-relaxed ${
-                  m.role === 'user'
-                    ? 'bg-stone-900 text-white'
-                    : 'border border-white/80 bg-white/85 text-stone-800 shadow-xs'
+                className={`max-w-[88%] rounded-[18px] px-3.5 py-2.5 text-[14px] leading-[1.7] ${
+                  m.role === 'user' ? 'rounded-br-[6px] bg-[#2F5DA8] text-white' : 'rounded-bl-[6px] bg-[#F3E9DA]'
                 }`}
               >
                 {m.text}
@@ -228,40 +264,38 @@ export function LuciaHome({
               {m.action && (
                 <button
                   onClick={() => onAction(m.action!.openAppId)}
-                  className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-stone-900/15 bg-white/85 px-2.5 py-1 text-[11px] font-medium text-stone-800 transition hover:bg-stone-900 hover:text-white"
+                  className="mt-2 inline-flex items-center gap-1 rounded-full border-2 border-[#2B2320] bg-[#FFFBF3] px-3 py-1 text-[12px] font-semibold transition hover:-translate-y-0.5 hover:bg-[#F3E2C7]"
                 >
                   {m.action.label}
-                  <ArrowUpRight className="h-3 w-3" />
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
           ))}
           {isThinking && (
-            <div className="inline-flex items-center gap-1 rounded-2xl bg-white/75 px-3 py-2 text-[11px] text-stone-500">
-              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" />
-              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:120ms]" />
-              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:240ms]" />
+            <div className="inline-flex items-center gap-1.5 rounded-[14px] rounded-bl-[5px] border-2 border-[#2B2320] bg-[#2F5DA8] px-3 py-2">
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-white" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-white [animation-delay:120ms]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-white [animation-delay:240ms]" />
             </div>
           )}
           <div ref={endRef} />
         </div>
 
-        {!isNarrow ? (
-          <div className="border-t border-black/[0.05] px-4 py-2 text-[11px] text-stone-500">
-            房间里的东西都可以点，点一下就是问我一个问题
+        {isNarrow ? (
+          <div className="flex gap-1.5 overflow-x-auto px-5 pb-2">
+            {quickPrompts.map((p) => (
+              <button
+                key={p}
+                onClick={() => submit(p)}
+                className="shrink-0 rounded-full border-2 border-[#2B2320]/80 bg-[#F6EFE3] px-2.5 py-1 text-[12px]"
+              >
+                {p}
+              </button>
+            ))}
           </div>
         ) : (
-        <div className="flex gap-1.5 overflow-x-auto border-t border-black/[0.05] px-3 py-2">
-          {quickPrompts.map((p) => (
-            <button
-              key={p}
-              onClick={() => submit(p)}
-              className="shrink-0 rounded-full border border-black/[0.08] bg-white/75 px-2.5 py-1 text-[11px] text-stone-700 transition hover:bg-stone-900 hover:text-white"
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+          <div className="px-6 pb-2 text-[12px] text-[#2B2320]/50">房间里的东西都可以点，点一下就是问我一个问题</div>
         )}
 
         <form
@@ -269,18 +303,19 @@ export function LuciaHome({
             e.preventDefault();
             submit(input);
           }}
-          className="flex items-center gap-2 border-t border-black/[0.06] bg-white/60 px-3 py-2.5"
+          className="mx-5 mb-5 flex items-center gap-2 rounded-full border-2 border-[#2B2320] bg-[#F6EFE3] py-1.5 pl-4 pr-1.5"
         >
           <input
             ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="问点关于 Pinlu 的事..."
-            className="flex-1 bg-transparent text-[12.5px] text-stone-800 placeholder:text-stone-400 focus:outline-none"
+            className="flex-1 bg-transparent text-[14px] placeholder:text-[#2B2320]/40 focus:outline-none"
           />
           <button
             type="submit"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-white transition hover:bg-stone-700"
+            aria-label="发送"
+            className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#2B2320] bg-[#2F5DA8] text-white transition hover:-translate-y-0.5"
           >
             <Send className="h-3.5 w-3.5" />
           </button>

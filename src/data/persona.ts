@@ -19,7 +19,7 @@ export const PINLU_PERSONA: PersonaConfig = {
   nickname: 'Lucia',
   role: 'AI Product Manager',
   company: 'YUMC',
-  mbti: 'ENTP',
+  mbti: 'ENTJ',
   zodiac: '白羊座',
   resumeUrl: '', // 简历改好后填入 URL 或 '/resume.pdf'
   greeting: '嗨，我是 Lucia，Pinlu 的桌面小分身。来我家坐坐吧，可以聊聊她的 AI 作品、产品品味或者背景。',
@@ -58,7 +58,7 @@ export function generatePersonaReply(input: string): BotReply {
 
   if (q.includes('mbti') || q.includes('星座') || q.includes('性格') || q.includes('介绍') || q.includes('是谁')) {
     return {
-      text: `Pinlu 是在 YUMC 做 AI 产品的产品经理。MBTI 测出来是 ${PINLU_PERSONA.mbti}，${PINLU_PERSONA.zodiac}：点子多、爱追问、什么新东西都想先上手试试；不过一到工作里 J 属性就很强，排期、收尾和交付抓得很紧。她审美挑剔，讨厌千篇一律的模板和为了炫技的花活，偏爱小而精、一眼就懂的好产品。`,
+      text: `Pinlu 是在 YUMC 做 AI 产品的产品经理。${PINLU_PERSONA.mbti}，${PINLU_PERSONA.zodiac}，点子多、行动快，什么新东西都想先上手试试。她审美挑剔，讨厌千篇一律的模板和为了炫技的花活，偏爱小而精、一眼就懂的好产品。`,
       action: { label: '打开 About Me', openAppId: 'about' },
     };
   }
