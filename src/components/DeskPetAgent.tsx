@@ -1,30 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Send, X } from 'lucide-react';
-import {
-  generatePersonaReply,
-  PINLU_PERSONA,
-  type BotReply,
-} from '../data/persona';
+import { X } from 'lucide-react';
+import { generatePersonaReply, PINLU_PERSONA } from '../data/persona';
+import { captureDesktop, runCurtain } from '../lib/curtain';
+import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
 
 /**
- * mini Lucy desk pet.
+ * Lucia, the desk pet.
  *
  * Sprites live in /public/pet (exported from the mascot-character-design skill).
  * Behaviour is a small state machine (PetMood). On top of it, a "daily routine"
  * driven by Shanghai time decides what she does when left alone:
  * morning run, desk work, writing at night, sleeping after midnight.
+ *
+ * Weak interactions (greeting, petting, dragging, the routine) happen on the
+ * desktop. The strong interaction, chatting, happens in Lucia's home: she pulls
+ * the desktop down like a curtain to reveal it (see lib/curtain.ts).
  */
 
-type PetMood = 'idle' | 'walk' | 'sleep' | 'drag' | 'happy' | 'think' | 'talk' | 'activity';
-type SpriteKey = 'idle' | 'talk' | 'laptop' | 'sleep' | 'drag' | 'desk' | 'night' | 'run';
+type PetMood = 'idle' | 'walk' | 'sleep' | 'drag' | 'happy' | 'activity';
+type Phase = 'desk' | 'entering' | 'home' | 'leaving';
+type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run';
 type RoutineScene = 'run' | 'desk' | 'night' | 'sleep';
-
-interface Message {
-  id: string;
-  role: 'bot' | 'user';
-  text: string;
-  action?: BotReply['action'];
-}
 
 interface DeskPetAgentProps {
   bootFinished: boolean;
@@ -34,8 +30,6 @@ interface DeskPetAgentProps {
 /** Display height (px) per sprite; widths follow each image's aspect ratio. */
 const SPRITES: Record<SpriteKey, { src: string; height: number }> = {
   idle: { src: '/pet/idle.webp', height: 124 },
-  talk: { src: '/pet/talk.webp', height: 124 },
-  laptop: { src: '/pet/laptop.webp', height: 102 },
   sleep: { src: '/pet/sleep.webp', height: 90 },
   drag: { src: '/pet/drag.webp', height: 126 },
   desk: { src: '/pet/desk.webp', height: 132 },
@@ -48,6 +42,10 @@ const BOX_H = 140;
 const PET_FLOOR_OFFSET = BOX_H + 22;
 const IDLE_SLEEP_MS = 30000;
 const ACTIVITY_MS = 18000;
+const PRELOAD = ['/pet/pull.webp', '/pet/sit-listen.webp', '/pet/sit-think.webp', '/pet/sit-talk.webp', '/pet/sit-wake.webp', '/home/room-day.webp', '/home/room-night.webp'];
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface Routine {
   scene: RoutineScene;
@@ -98,15 +96,20 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   const [microToast, setMicroToast] = useState<string | null>(null);
 
   const [showGreeting, setShowGreeting] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>('desk');
+  const [homeMood, setHomeMood] = useState<HomeMood>('listen');
+  const [homeNight, setHomeNight] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
 
-  const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<Message[]>([
+  const [messages, setMessages] = useState<HomeMessage[]>([
     { id: 'welcome', role: 'bot', text: PINLU_PERSONA.greeting },
   ]);
 
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const snapshotRef = useRef<HTMLCanvasElement | null>(null);
+  const pullImgRef = useRef<HTMLImageElement | null>(null);
+  const afterLeaveRef = useRef<(() => void) | null>(null);
+  const homeMoodTimerRef = useRef<number | null>(null);
   const lastInteractRef = useRef(Date.now());
   const petStrokeCountRef = useRef(0);
   const lastStrokeXRef = useRef<number | null>(null);
@@ -126,8 +129,8 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   posRef.current = pos;
   const moodRef = useRef(mood);
   moodRef.current = mood;
-  const chatOpenRef = useRef(chatOpen);
-  chatOpenRef.current = chatOpen;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   const routineRef = useRef(routine);
   routineRef.current = routine;
 
@@ -154,11 +157,12 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     }
   };
 
-  // Preload every sprite so state changes never flash an empty frame.
+  // Preload every sprite and the home art so state changes never flash an empty frame.
   useEffect(() => {
-    Object.values(SPRITES).forEach(({ src }) => {
+    [...Object.values(SPRITES).map((s) => s.src), ...PRELOAD].forEach((src) => {
       const img = new Image();
       img.src = src;
+      if (src === '/pet/pull.webp') pullImgRef.current = img;
     });
   }, []);
 
@@ -172,6 +176,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   useEffect(() => {
     if (!bootFinished) return;
     const timer = window.setTimeout(() => {
+      if (phaseRef.current !== 'desk') return;
       flashMood('happy', 1600);
       setShowGreeting(true);
     }, 1200);
@@ -186,7 +191,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   // Autonomous behaviour: wander, do the routine activity, fall asleep.
   useEffect(() => {
     const decisionTimer = window.setInterval(() => {
-      if (dragRef.current || chatOpenRef.current || isThinking) return;
+      if (dragRef.current || phaseRef.current !== 'desk') return;
       const idleMs = Date.now() - lastInteractRef.current;
       const r = routineRef.current;
       const m = moodRef.current;
@@ -247,7 +252,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       window.clearInterval(decisionTimer);
       cancelAnimationFrame(rafId);
     };
-  }, [isThinking]);
+  }, []);
 
   // Drag and drop.
   useEffect(() => {
@@ -275,10 +280,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
 
       if (!wasMoved) {
         // A click: wake up / interrupt the activity and toggle the chat.
-        stopActivity();
-        setShowGreeting(false);
-        setChatOpen((v) => !v);
-        flashMood('happy', 1100);
+        enterHomeRef.current();
       } else {
         // She always drops back to the floor (the container animates `top`).
         const floorY = window.innerHeight - PET_FLOOR_OFFSET;
@@ -296,17 +298,92 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     };
   }, []);
 
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isThinking, chatOpen]);
-
   useEffect(
     () => () => {
       stopActivity();
       if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
+      if (homeMoodTimerRef.current) window.clearTimeout(homeMoodTimerRef.current);
     },
     []
   );
+
+  const flashHomeMood = (next: HomeMood, ms: number) => {
+    if (homeMoodTimerRef.current) window.clearTimeout(homeMoodTimerRef.current);
+    setHomeMood(next);
+    homeMoodTimerRef.current = window.setTimeout(() => setHomeMood('listen'), ms);
+  };
+
+  // ----- entering and leaving Lucia's home -----
+  const enterHome = async () => {
+    if (phaseRef.current !== 'desk') return;
+    stopActivity();
+    walkTargetRef.current = null;
+    setShowGreeting(false);
+    lastInteractRef.current = Date.now();
+
+    const r = getRoutine();
+    setRoutine(r);
+    const night = r.scene === 'night' || r.scene === 'sleep';
+    setHomeNight(night);
+    if (r.scene === 'sleep') flashHomeMood('wake', 2200);
+    else setHomeMood('listen');
+
+    if (prefersReducedMotion()) {
+      setPhase('home');
+      return;
+    }
+    flashMood('happy', 600);
+    const snap = await captureDesktop();
+    if (!snap) {
+      setPhase('home');
+      return;
+    }
+    snapshotRef.current = snap;
+    setPhase('entering');
+  };
+  const enterHomeRef = useRef(enterHome);
+  enterHomeRef.current = enterHome;
+
+  const leaveHome = (after?: () => void) => {
+    if (phaseRef.current !== 'home') return;
+    afterLeaveRef.current = after ?? null;
+    lastInteractRef.current = Date.now();
+    if (prefersReducedMotion() || !snapshotRef.current) {
+      setPhase('desk');
+      afterLeaveRef.current?.();
+      afterLeaveRef.current = null;
+      return;
+    }
+    setPhase('leaving');
+  };
+
+  // Drive the curtain whenever we are between the two worlds.
+  useEffect(() => {
+    if (phase !== 'entering' && phase !== 'leaving') return;
+    const canvas = canvasRef.current;
+    const snapshot = snapshotRef.current;
+    if (!canvas || !snapshot) {
+      setPhase(phase === 'entering' ? 'home' : 'desk');
+      return;
+    }
+    return runCurtain({
+      canvas,
+      snapshot,
+      pullSprite: pullImgRef.current,
+      mode: phase === 'entering' ? 'open' : 'close',
+      onDone: () => {
+        if (phase === 'entering') {
+          setPhase('home');
+        } else {
+          setPhase('desk');
+          flashMood('happy', 1200);
+          const after = afterLeaveRef.current;
+          afterLeaveRef.current = null;
+          if (after) window.setTimeout(after, 120);
+        }
+      },
+    });
+  }, [phase]);
 
   const askQuestion = (text: string) => {
     const clean = text.trim();
@@ -314,9 +391,9 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     lastInteractRef.current = Date.now();
     stopActivity();
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: clean }]);
-    setInput('');
     setIsThinking(true);
-    setMood('think');
+    if (homeMoodTimerRef.current) window.clearTimeout(homeMoodTimerRef.current);
+    setHomeMood('think');
 
     window.setTimeout(() => {
       const reply = generatePersonaReply(clean);
@@ -325,8 +402,8 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         { id: `b-${Date.now()}`, role: 'bot', text: reply.text, action: reply.action },
       ]);
       setIsThinking(false);
-      flashMood('talk', 1800);
-    }, 520);
+      flashHomeMood('talk', 2200);
+    }, 700);
   };
 
   /** Stroking her (moving the cursor back and forth over her) makes her happy; hovering wakes her. */
@@ -357,10 +434,6 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         return 'drag';
       case 'sleep':
         return 'sleep';
-      case 'think':
-        return 'laptop';
-      case 'talk':
-        return 'talk';
       case 'activity':
         return routine.scene === 'night' ? 'night' : 'desk';
       case 'walk':
@@ -387,19 +460,44 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
             : 'animate-pet-sway';
 
   const openLeft = pos.x > (typeof window !== 'undefined' ? window.innerWidth / 2 : 600);
-  const openAbove = pos.y > 410;
   const statusLabel =
-    mood === 'activity' ? routine.label : mood === 'sleep' ? '睡着了，摸摸她就会醒' : '拎起我，或者点我聊天';
+    mood === 'activity' ? routine.label : mood === 'sleep' ? '睡着了，摸摸她就会醒' : '拎起我，或者点我去她家聊天';
+
+  if (phase !== 'desk') {
+    return (
+      <>
+        <LuciaHome
+          night={homeNight}
+          mood={homeMood}
+          messages={messages}
+          isThinking={isThinking}
+          quickPrompts={PINLU_PERSONA.quickPrompts}
+          onAsk={askQuestion}
+          onAction={(appId) => leaveHome(() => onOpenApp(appId))}
+          onLeave={() => leaveHome()}
+          settled={phase === 'home'}
+        />
+        {(phase === 'entering' || phase === 'leaving') && (
+          <canvas
+            ref={canvasRef}
+            aria-hidden="true"
+            className="pointer-events-auto fixed inset-0 z-[90]"
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <div
+      data-no-snapshot=""
       style={{ left: pos.x, top: pos.y, width: BOX_W, height: BOX_H }}
       className={`pointer-events-none fixed ${mood === 'drag' ? '' : 'transition-[top] duration-500 ease-[cubic-bezier(0.5,0,0.75,0)]'} ${
         mood === 'drag' ? 'z-[70]' : 'z-40'
       }`}
     >
       {/* Micro status toast */}
-      {microToast && !chatOpen && !showGreeting && (
+      {microToast && !showGreeting && (
         <div
           className={`liquid-glass-pill absolute -top-8 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-medium text-stone-700 ${
             openLeft ? 'right-2' : 'left-2'
@@ -410,12 +508,9 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       )}
 
       {/* First-visit proactive greeting bubble */}
-      {showGreeting && !chatOpen && (
+      {showGreeting && (
         <div
-          onClick={() => {
-            setShowGreeting(false);
-            setChatOpen(true);
-          }}
+          onClick={() => enterHome()}
           className={`liquid-glass pointer-events-auto absolute w-64 rounded-2xl p-3.5 text-left transition-all duration-300 ${
             openLeft ? 'right-0' : 'left-0'
           }`}
@@ -437,109 +532,11 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
             </button>
           </div>
           <p className="text-[12px] leading-relaxed text-stone-700">{PINLU_PERSONA.greeting}</p>
-          <div className="mt-2 text-[11px] font-medium text-[#2F5DA8]">点我开聊，也可以把我拎起来</div>
+          <div className="mt-2 text-[11px] font-medium text-[#2F5DA8]">点我去我家坐坐，也可以把我拎起来</div>
         </div>
       )}
 
-      {/* Agent bot chat panel */}
-      {chatOpen && (
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          className={`liquid-glass pointer-events-auto absolute flex h-[400px] w-[328px] flex-col overflow-hidden rounded-[22px] ${
-            openLeft ? 'right-0' : 'left-0'
-          }`}
-          style={openAbove ? { bottom: BOX_H + 6 } : { top: BOX_H + 6 }}
-        >
-          <div className="flex items-center justify-between border-b border-black/[0.06] bg-white/45 px-4 py-3">
-            <div>
-              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-stone-900">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Ask Pinlu
-              </div>
-              <div className="text-[10.5px] text-stone-500">
-                桌宠分身 · {PINLU_PERSONA.role} @ {PINLU_PERSONA.company}
-              </div>
-            </div>
-            <button
-              onClick={() => setChatOpen(false)}
-              className="rounded-full p-1 text-stone-400 hover:bg-black/[0.06] hover:text-stone-800"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3 select-text">
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
-              >
-                <div
-                  className={`max-w-[88%] rounded-2xl px-3 py-2 text-[12px] leading-relaxed ${
-                    m.role === 'user'
-                      ? 'bg-stone-900 text-white'
-                      : 'border border-white/80 bg-white/80 text-stone-800 shadow-xs'
-                  }`}
-                >
-                  {m.text}
-                </div>
-                {m.action && (
-                  <button
-                    onClick={() => onOpenApp(m.action!.openAppId)}
-                    className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-stone-900/15 bg-white/85 px-2.5 py-1 text-[11px] font-medium text-stone-800 transition hover:bg-stone-900 hover:text-white"
-                  >
-                    {m.action.label}
-                    <ArrowUpRight className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-            ))}
-            {isThinking && (
-              <div className="inline-flex items-center gap-1 rounded-2xl bg-white/75 px-3 py-2 text-[11px] text-stone-500">
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:120ms]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:240ms]" />
-              </div>
-            )}
-            <div ref={chatEndRef} />
-          </div>
-
-          <div className="flex gap-1.5 overflow-x-auto border-t border-black/[0.05] px-3 py-2">
-            {PINLU_PERSONA.quickPrompts.map((prompt) => (
-              <button
-                key={prompt}
-                onClick={() => askQuestion(prompt)}
-                className="shrink-0 rounded-full border border-black/[0.08] bg-white/75 px-2.5 py-1 text-[11px] text-stone-700 transition hover:bg-stone-900 hover:text-white"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              askQuestion(input);
-            }}
-            className="flex items-center gap-2 border-t border-black/[0.06] bg-white/60 px-3 py-2.5"
-          >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="问点关于 Pinlu 的事..."
-              className="flex-1 bg-transparent text-[12px] text-stone-800 placeholder:text-stone-400 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-white transition hover:bg-stone-700"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* mini Lucy */}
+      {/* Lucia */}
       <div className="absolute inset-0 flex items-end justify-center">
         {mood === 'sleep' && (
           <div className="pointer-events-none absolute right-3 top-6 font-serif text-[12px] font-semibold italic text-stone-400">
@@ -564,7 +561,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
           <img
             key={sprite}
             src={SPRITES[sprite].src}
-            alt={`mini Lucy: ${statusLabel}`}
+            alt={`Lucia: ${statusLabel}`}
             title={statusLabel}
             draggable={false}
             onMouseMove={handlePetting}

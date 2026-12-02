@@ -15,21 +15,23 @@ input, textarea, select {
   cursor: text !important;
 }
 
-/* Warm ivory & morning-sunlight editorial desktop canvas (replaces cool gray cast) */
+/* Warm ivory & morning-sunlight editorial desktop canvas with a delicate dot matrix.
+   Dots and sunlight live in one background stack: as two separate classes, the dot grid's
+   background-image silently replaced the sunlight gradients and the desktop rendered cool gray. */
 .macos-wallpaper {
-  background:
+  background-color: #f7f2e9;
+  background-image:
+    radial-gradient(rgba(120, 96, 68, 0.055) 1px, transparent 1px),
     radial-gradient(ellipse 60% 50% at 14% 18%, rgba(255, 252, 245, 0.96) 0%, rgba(255, 252, 245, 0) 65%),
     radial-gradient(ellipse 55% 48% at 86% 16%, rgba(254, 226, 195, 0.42) 0%, rgba(254, 226, 195, 0) 62%),
     radial-gradient(ellipse 52% 52% at 78% 86%, rgba(253, 230, 188, 0.36) 0%, rgba(253, 230, 188, 0) 60%),
     radial-gradient(ellipse 48% 44% at 18% 84%, rgba(226, 238, 252, 0.34) 0%, rgba(226, 238, 252, 0) 62%),
     linear-gradient(155deg, #fcfaf6 0%, #f7f2e9 52%, #f4ede2 100%);
+  background-size: 24px 24px, auto, auto, auto, auto, auto;
 }
 
-/* Warm delicate dot matrix */
-.desktop-grid {
-  background-image: radial-gradient(rgba(120, 96, 68, 0.055) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
+/* Kept for markup compatibility; the dots are part of .macos-wallpaper now. */
+.desktop-grid {}
 
 /* Apple Liquid Glass (macOS 26/27 inspired specular frosted glass) */
 .liquid-glass {
@@ -125,6 +127,19 @@ input, textarea, select {
   100% { opacity: 0; transform: translate(2px, -2px) scale(1); }
 }
 
+@keyframes pet-sway-soft {
+  0%, 100% { transform: rotate(-0.6deg) translateY(0); }
+  50% { transform: rotate(0.6deg) translateY(-1px); }
+}
+
+/* She lets go of the curtain and turns around to face you. */
+@keyframes pet-turn-in {
+  0% { opacity: 0; transform: translateY(-14px) scaleX(0.15); }
+  45% { opacity: 1; transform: translateY(-10px) scaleX(1.04); }
+  75% { transform: translateY(0) scale(1.03, 0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+}
+
 @keyframes pet-zzz {
   0% { opacity: 0; transform: translate(0px, 4px) scale(0.75); }
   30% { opacity: 0.9; }
@@ -172,6 +187,16 @@ input, textarea, select {
 
 .animate-pet-zzz {
   animation: pet-zzz 2.2s ease-out infinite;
+}
+
+.animate-pet-sway-soft {
+  transform-origin: center bottom;
+  animation: pet-sway-soft 4.2s ease-in-out infinite;
+}
+
+.animate-pet-turn-in {
+  transform-origin: center bottom;
+  animation: pet-turn-in 0.55s ease-out 1 both;
 }
 
 @media (prefers-reduced-motion: reduce) {
