@@ -30,6 +30,19 @@ const STAGE_H = 941;
 /** Lucia sits on the cobalt floor cushion. */
 const SEAT = { left: 448, bottom: 70, height: 360 };
 
+/**
+ * Things in her room double as conversation starters: each prop asks one question.
+ * Positions are in stage units: left edge, bottom edge (y of the surface it rests on), width.
+ */
+const PROPS = [
+  { id: 'manuscript', label: '手稿', question: '她写什么样的小说？', left: 66, bottom: 230, width: 128, aspect: 395 / 420 },
+  { id: 'plush', label: '毛绒玩偶', question: '她在琢磨什么 AI 硬件？', left: 150, bottom: 492, width: 150, aspect: 306 / 417 },
+  { id: 'frame', label: '相框', question: '说说她的背景？', left: 232, bottom: 622, width: 122, aspect: 298 / 374 },
+  { id: 'laptop', label: '电脑', question: '她最近在做什么 AI 项目？', left: 1440, bottom: 532, width: 175, aspect: 360 / 440 },
+  { id: 'shoes', label: '跑鞋', question: '她的一天是怎么过的？', left: 36, bottom: 905, width: 172, aspect: 296 / 454 },
+  { id: 'mailbox', label: '信箱', question: '怎么联系她？', left: 74, bottom: 358, width: 100, aspect: 358 / 359 },
+] as const;
+
 const SPRITE: Record<HomeMood, string> = {
   listen: '/pet/sit-listen.webp',
   think: '/pet/sit-think.webp',
@@ -60,6 +73,7 @@ export function LuciaHome({
 }: LuciaHomeProps) {
   const { w, h } = useViewport();
   const [input, setInput] = useState('');
+  const [hoverProp, setHoverProp] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -114,6 +128,48 @@ export function LuciaHome({
         className="pointer-events-none absolute max-w-none select-none"
         style={{ left: stageLeft, top: stageTop, width: stageW, height: stageH }}
       />
+
+      {/* Clickable props around the room (wide screens only; on phones the room is cropped) */}
+      {!isNarrow &&
+        PROPS.map((p) => {
+          const w = p.width * scale;
+          const hgt = w * p.aspect;
+          const left = stageLeft + p.left * scale;
+          const top = stageTop + p.bottom * scale - hgt;
+          const active = hoverProp === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-label={`${p.label}：${p.question}`}
+              onMouseEnter={() => setHoverProp(p.id)}
+              onMouseLeave={() => setHoverProp((cur) => (cur === p.id ? null : cur))}
+              onFocus={() => setHoverProp(p.id)}
+              onBlur={() => setHoverProp((cur) => (cur === p.id ? null : cur))}
+              onClick={() => settled && !isThinking && submit(p.question)}
+              className="group absolute p-0 focus:outline-none"
+              style={{ left, top, width: w, height: hgt }}
+            >
+              <img
+                src={`/home/props/${p.id}.webp`}
+                alt=""
+                draggable={false}
+                className={`h-full w-full select-none transition-transform duration-200 ease-out ${
+                  active
+                    ? '-translate-y-1.5 drop-shadow-[0_6px_6px_rgba(43,35,32,0.18)]'
+                    : 'drop-shadow-[0_2px_2px_rgba(43,35,32,0.08)]'
+                }`}
+              />
+              {active && (
+                <span className={`liquid-glass-pill pointer-events-none absolute -top-8 whitespace-nowrap ${left < 90 ? 'left-0' : 'left-1/2 -translate-x-1/2'} rounded-full px-2.5 py-1 text-[11px] font-medium text-stone-700`}
+                  style={left < 90 ? { marginLeft: Math.max(0, 10 - left) } : undefined}
+                >
+                  {p.question}
+                </span>
+              )}
+            </button>
+          );
+        })}
 
       {/* Lucia on her cushion */}
       <img
@@ -190,6 +246,11 @@ export function LuciaHome({
           <div ref={endRef} />
         </div>
 
+        {!isNarrow ? (
+          <div className="border-t border-black/[0.05] px-4 py-2 text-[11px] text-stone-500">
+            房间里的东西都可以点，点一下就是问我一个问题
+          </div>
+        ) : (
         <div className="flex gap-1.5 overflow-x-auto border-t border-black/[0.05] px-3 py-2">
           {quickPrompts.map((p) => (
             <button
@@ -201,6 +262,7 @@ export function LuciaHome({
             </button>
           ))}
         </div>
+        )}
 
         <form
           onSubmit={(e) => {

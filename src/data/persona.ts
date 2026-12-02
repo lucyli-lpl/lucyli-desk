@@ -19,8 +19,8 @@ export const PINLU_PERSONA: PersonaConfig = {
   nickname: 'Lucia',
   role: 'AI Product Manager',
   company: 'YUMC',
-  mbti: 'ENTJ',
-  zodiac: '', // 留空就不在回答里提星座
+  mbti: 'ENTP',
+  zodiac: '白羊座',
   resumeUrl: '', // 简历改好后填入 URL 或 '/resume.pdf'
   greeting: '嗨，我是 Lucia，Pinlu 的桌面小分身。来我家坐坐吧，可以聊聊她的 AI 作品、产品品味或者背景。',
   quickPrompts: [
@@ -58,12 +58,32 @@ export function generatePersonaReply(input: string): BotReply {
 
   if (q.includes('mbti') || q.includes('星座') || q.includes('性格') || q.includes('介绍') || q.includes('是谁')) {
     return {
-      text: `Pinlu 是目前在 YUMC 工作的 AI 产品经理（${[
-        PINLU_PERSONA.mbti && `MBTI：${PINLU_PERSONA.mbti}`,
-        PINLU_PERSONA.zodiac && `星座：${PINLU_PERSONA.zodiac}`,
-      ]
-        .filter(Boolean)
-        .join(' · ')}）。她审美很挑剔、讨厌千篇一律的模板和为了炫技而做的花活，偏爱“小而精、低认知负荷、一眼懂”的好产品～`,
+      text: `Pinlu 是在 YUMC 做 AI 产品的产品经理。MBTI 测出来是 ${PINLU_PERSONA.mbti}，${PINLU_PERSONA.zodiac}：点子多、爱追问、什么新东西都想先上手试试；不过一到工作里 J 属性就很强，排期、收尾和交付抓得很紧。她审美挑剔，讨厌千篇一律的模板和为了炫技的花活，偏爱小而精、一眼就懂的好产品。`,
+      action: { label: '打开 About Me', openAppId: 'about' },
+    };
+  }
+
+  if (q.includes('小说') || q.includes('写作') || q.includes('写什么')) {
+    return {
+      text: '她业余写长篇小说，完成过一部 25 万字的长篇，笔名保密。写作也反过来影响了她做 AI 产品：她很在意一个 agent 说话像不像一个具体的人，桌面上的我就是这么来的。',
+    };
+  }
+
+  if (q.includes('日常') || q.includes('一天') || q.includes('跑步') || q.includes('节奏')) {
+    return {
+      text: '她的一天大概是：早上晨跑，白天在工位上搭 agent、画流程图，晚上写小说。你在桌面上看到的我，就是按上海时间照着她的作息在过日子。',
+    };
+  }
+
+  if (q.includes('硬件') || q.includes('玩偶') || q.includes('毛绒') || q.includes('具身')) {
+    return {
+      text: '她最近在琢磨 AI 硬件，想做一个能接上大模型、会陪你聊天的毛绒玩偶。软件里的 agent 做多了，她很好奇 AI 有了身体之后，交互会变成什么样。',
+    };
+  }
+
+  if (q.includes('背景') || q.includes('学历') || q.includes('经历') || q.includes('读书')) {
+    return {
+      text: '她本科读金融工程，硕士在 LSE。之后做了六年金融科技产品：在建信金科从零冷启动一个 SaaS 平台，第一年签下 150 多家机构客户；在花旗负责一套多 agent 的市场变更决策流程，在 Bloomberg 场景做到 99% 准确率。现在在百胜做企业内部的 AI agent。',
       action: { label: '打开 About Me', openAppId: 'about' },
     };
   }
