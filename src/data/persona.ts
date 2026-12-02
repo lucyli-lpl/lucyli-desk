@@ -19,8 +19,8 @@ export const PINLU_PERSONA: PersonaConfig = {
   nickname: 'Lucia',
   role: 'AI Product Manager',
   company: 'YUMC',
-  mbti: '待填写（如 INTJ / ENFP）',
-  zodiac: '待填写（如 天蝎 / 水瓶）',
+  mbti: 'ENTJ',
+  zodiac: '', // 留空就不在回答里提星座
   resumeUrl: '', // 简历改好后填入 URL 或 '/resume.pdf'
   greeting: '嗨，我是 Lucia，Pinlu 的桌面小分身。来我家坐坐吧，可以聊聊她的 AI 作品、产品品味或者背景。',
   quickPrompts: [
@@ -58,7 +58,12 @@ export function generatePersonaReply(input: string): BotReply {
 
   if (q.includes('mbti') || q.includes('星座') || q.includes('性格') || q.includes('介绍') || q.includes('是谁')) {
     return {
-      text: `Pinlu 是目前在 YUMC 工作的 AI 产品经理（MBTI：${PINLU_PERSONA.mbti} · 星座：${PINLU_PERSONA.zodiac}）。她审美很挑剔、讨厌千篇一律的模板和为了炫技而做的花活，偏爱“小而精、低认知负荷、一眼懂”的好产品～`,
+      text: `Pinlu 是目前在 YUMC 工作的 AI 产品经理（${[
+        PINLU_PERSONA.mbti && `MBTI：${PINLU_PERSONA.mbti}`,
+        PINLU_PERSONA.zodiac && `星座：${PINLU_PERSONA.zodiac}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}）。她审美很挑剔、讨厌千篇一律的模板和为了炫技而做的花活，偏爱“小而精、低认知负荷、一眼懂”的好产品～`,
       action: { label: '打开 About Me', openAppId: 'about' },
     };
   }
