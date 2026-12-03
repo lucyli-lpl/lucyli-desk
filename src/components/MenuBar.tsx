@@ -37,7 +37,7 @@ export function MenuBar({ dataSource, onlineCount, onReplayBoot }: MenuBarProps)
         >
           LPL
         </button>
-        <span className="font-medium text-zinc-800">Pinlu Li</span>
+        <span className="font-medium text-zinc-800">Lucy Li</span>
         <span className="hidden text-zinc-400 sm:inline">AI Product Manager</span>
       </div>
 

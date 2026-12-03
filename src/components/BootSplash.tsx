@@ -100,7 +100,7 @@ export function BootSplash({ onComplete }: BootSplashProps) {
       canvas.style.height = `${H}px`;
       ctx.scale(dpr, dpr);
 
-      const greeting = "Welcome to Pinlu's Desk";
+      const greeting = "Welcome to Lucy's Desk";
       const scriptSize = Math.max(44, Math.min(86, Math.floor(W / 14)));
       const scriptFont = `400 ${scriptSize}px "Sacramento", "Snell Roundhand", "Brush Script MT", cursive`;
       const lplFont = `700 68px "Inter", -apple-system, sans-serif`;

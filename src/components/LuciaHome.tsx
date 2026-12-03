@@ -441,7 +441,7 @@ export function LuciaHome({
             <div>
               <div className="text-[15px] font-bold tracking-[-0.01em]">Lucia</div>
               <div className="text-[11.5px] text-[#2B2320]/55">
-                {night ? '上海这会儿是晚上，她刚被你叫醒' : '坐下聊聊 Pinlu 吧'}
+                {night ? '上海这会儿是晚上，她刚被你叫醒' : '坐下聊聊 Lucy 吧'}
               </div>
             </div>
           </div>
@@ -520,7 +520,7 @@ export function LuciaHome({
             onCompositionUpdate={onType}
             onFocus={() => payAttention('right')}
             onPointerDown={() => payAttention('right')}
-            placeholder="问点关于 Pinlu 的事..."
+            placeholder="问点关于 Lucy 的事..."
             className="flex-1 bg-transparent text-[14px] placeholder:text-[#2B2320]/40 focus:outline-none"
           />
           <button

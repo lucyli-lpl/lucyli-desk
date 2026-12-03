@@ -40,7 +40,9 @@ const SPRITES: Record<SpriteKey, { src: string; height: number }> = {
 
 const BOX_W = 150;
 const BOX_H = 140;
-const PET_FLOOR_OFFSET = BOX_H + 22;
+/** She walks along the top of the dock instead of behind it (dock: bottom 12px + ~70px tall). */
+const DOCK_CLEARANCE = 92;
+const PET_FLOOR_OFFSET = BOX_H + DOCK_CLEARANCE;
 const IDLE_SLEEP_MS = 30000;
 const ACTIVITY_MS = 18000;
 const PRELOAD = [
@@ -95,7 +97,7 @@ function shanghaiHour(): number {
 
 function getRoutine(): Routine {
   const h = shanghaiHour();
-  if (h >= 7 && h < 9) return { scene: 'run', label: '上海的早上，Pinlu 一般在晨跑' };
+  if (h >= 7 && h < 9) return { scene: 'run', label: '上海的早上，Lucy 一般在晨跑' };
   if (h >= 9 && h < 19) return { scene: 'desk', label: '工作时间，她在搭 agent、画流程图' };
   if (h >= 19) return { scene: 'night', label: '晚上是她写小说的时间' };
   return { scene: 'sleep', label: '上海已经很晚了，她睡着了' };
@@ -561,7 +563,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         petStrokeCountRef.current = 0;
         stopActivity();
         flashMood('happy', 1500);
-        triggerToast('蹭蹭，点我聊聊 Pinlu 吧');
+        triggerToast('蹭蹭，点我聊聊 Lucy 吧');
       }
     }
     lastStrokeXRef.current = e.clientX;
@@ -592,7 +594,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       : mood === 'walk'
         ? sprite === 'run'
           ? 'animate-pet-run'
-          : 'animate-pet-hop'
+          : 'animate-pet-waddle'
         : mood === 'happy'
           ? 'animate-pet-jump'
           : mood === 'sleep'

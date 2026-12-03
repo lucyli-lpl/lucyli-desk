@@ -62,7 +62,7 @@ const INITIAL_WINDOWS: Record<AppId, WindowState> = {
   },
   about: {
     id: 'about',
-    title: 'About Pinlu.md',
+    title: 'About Lucy.md',
     subtitle: 'Notes',
     isOpen: false,
     isMinimized: false,
@@ -321,7 +321,7 @@ export default function App() {
       {/* Center Minimal Editorial Hero Intro on Desktop */}
       <main className="pointer-events-none fixed inset-0 z-0 flex flex-col items-center justify-center px-6 pb-10 text-center">
         <h1 className="max-w-3xl text-[36px] font-bold tracking-[-0.035em] leading-[1.18] text-black sm:text-[52px]">
-          I am Pinlu,
+          I am Lucy,
           <br />
           AI PM in{' '}
           <a
@@ -500,7 +500,7 @@ export default function App() {
         );
       })}
 
-      {/* Interactive Cartoon Desk Pet + Pinlu Persona Agent Bot */}
+      {/* Interactive Cartoon Desk Pet + Lucy Persona Agent Bot */}
       <DeskPetAgent bootFinished={!showBoot} onOpenApp={handleOpenApp} />
 
       {/* Bottom macOS Dock with Magnification + Tear-off ShipLog Widget */}

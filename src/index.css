@@ -93,6 +93,20 @@ input, textarea, select {
   75% { transform: translateY(0) scaleY(0.98); }
 }
 
+/* Walking without leg frames: rock onto one foot, then the other, with a small lift
+   on each step. Reads as stepping rather than gliding. */
+@keyframes pet-waddle {
+  0% { transform: translateY(0) rotate(0deg); }
+  12% { transform: translateY(0) rotate(-5deg) scaleY(0.98); }
+  25% { transform: translateY(-5px) rotate(-3deg); }
+  37% { transform: translateY(0) rotate(0deg) scaleY(0.97); }
+  50% { transform: translateY(0) rotate(0deg); }
+  62% { transform: translateY(0) rotate(5deg) scaleY(0.98); }
+  75% { transform: translateY(-5px) rotate(3deg); }
+  87% { transform: translateY(0) rotate(0deg) scaleY(0.97); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
 @keyframes pet-run {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-4px) rotate(-1.5deg); }
@@ -154,6 +168,11 @@ input, textarea, select {
 .animate-pet-hop {
   transform-origin: center bottom;
   animation: pet-hop 0.56s ease-in-out infinite;
+}
+
+.animate-pet-waddle {
+  transform-origin: center bottom;
+  animation: pet-waddle 0.72s linear infinite;
 }
 
 .animate-pet-run {

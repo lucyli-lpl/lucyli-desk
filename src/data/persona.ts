@@ -15,16 +15,16 @@ export interface PersonaConfig {
  * 桌宠 Agent Bot 会立刻按你的专属人设说话！
  */
 export const PINLU_PERSONA: PersonaConfig = {
-  name: 'Pinlu Li',
+  name: 'Lucy Li',
   nickname: 'Lucia',
   role: 'AI Product Manager',
   company: 'YUMC',
   mbti: 'ENTJ',
   zodiac: '白羊座',
   resumeUrl: '', // 简历改好后填入 URL 或 '/resume.pdf'
-  greeting: '嗨，我是 Lucia，Pinlu 的桌面小分身。来我家坐坐吧，可以聊聊她的 AI 作品、产品品味或者背景。',
+  greeting: '嗨，我是 Lucia，Lucy 的桌面小分身。来我家坐坐吧，可以聊聊她的 AI 作品、产品品味或者背景。',
   quickPrompts: [
-    '先介绍一下 Pinlu 和她的性格？',
+    '先介绍一下 Lucy 和她的性格？',
     '这台桌面里最推荐先看哪个作品？',
     '她对 AI 产品品味有什么坚持？',
     '怎么看她的简历或联系她？',
@@ -58,7 +58,7 @@ export function generatePersonaReply(input: string): BotReply {
 
   if (q.includes('mbti') || q.includes('星座') || q.includes('性格') || q.includes('介绍') || q.includes('是谁')) {
     return {
-      text: `Pinlu 是在 YUMC 做 AI 产品的产品经理。${PINLU_PERSONA.mbti}，${PINLU_PERSONA.zodiac}，点子多、行动快，什么新东西都想先上手试试。她审美挑剔，讨厌千篇一律的模板和为了炫技的花活，偏爱小而精、一眼就懂的好产品。`,
+      text: `Lucy 是在 YUMC 做 AI 产品的产品经理。${PINLU_PERSONA.mbti}，${PINLU_PERSONA.zodiac}，点子多、行动快，什么新东西都想先上手试试。她审美挑剔，讨厌千篇一律的模板和为了炫技的花活，偏爱小而精、一眼就懂的好产品。`,
       action: { label: '打开 About Me', openAppId: 'about' },
     };
   }
@@ -110,7 +110,7 @@ export function generatePersonaReply(input: string): BotReply {
   }
 
   return {
-    text: `哈哈这个问题很有意思！我现在是 Pinlu 的迷你分身 v1（本地人设模式），你可以问我关于她的「性格/MBTI」「YUMC 与 AI 产品品味」「推荐作品」或者「简历与联系方式」，也可以直接点开桌面里的真实项目玩玩看～`,
+    text: `哈哈这个问题很有意思！我现在是 Lucy 的迷你分身 v1（本地人设模式），你可以问我关于她的「性格/MBTI」「YUMC 与 AI 产品品味」「推荐作品」或者「简历与联系方式」，也可以直接点开桌面里的真实项目玩玩看～`,
     action: { label: '打开 Works 逛逛', openAppId: 'works' },
   };
 }
