@@ -20,7 +20,7 @@ import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
 
 type PetMood = 'idle' | 'walk' | 'sleep' | 'drag' | 'happy' | 'activity';
 type Phase = 'desk' | 'entering' | 'tearing' | 'home' | 'leaving';
-type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run' | 'walk-a' | 'walk-pass' | 'walk-b';
+type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run' | 'walk-a' | 'walk-pass' | 'walk-b' | 'climb';
 type RoutineScene = 'run' | 'desk' | 'night' | 'sleep';
 
 interface DeskPetAgentProps {
@@ -39,18 +39,40 @@ const SPRITES: Record<SpriteKey, { src: string; height: number }> = {
   'walk-a': { src: '/pet/walk-a.webp', height: 128 },
   'walk-pass': { src: '/pet/walk-pass.webp', height: 128 },
   'walk-b': { src: '/pet/walk-b.webp', height: 128 },
+  // Hanging from an edge with both hands; reused for pulling herself up onto the dock.
+  climb: { src: '/pet/pull.webp', height: 124 },
 };
 
 const BOX_W = 150;
 const BOX_H = 140;
-/** She walks along the top of the dock instead of behind it (dock: bottom 12px + ~70px tall). */
-const DOCK_CLEARANCE = 92;
-const PET_FLOOR_OFFSET = BOX_H + DOCK_CLEARANCE;
+/** The floor she walks on: just above the bottom edge of the screen. */
+const PET_FLOOR_OFFSET = BOX_H + 18;
+/** Half the width of her feet; used to decide whether she is standing on the dock. */
+const FEET_HALF = 30;
+
+/** Where the dock bar is right now (it grows on hover, so measure live). */
+function dockRect(): DOMRect | null {
+  const el = document.querySelector('[data-dock-bar]');
+  return el ? el.getBoundingClientRect() : null;
+}
+
+/** The surface under her at box position x: the dock top where the dock is, the floor elsewhere. */
+function floorAt(x: number): { y: number; onDock: boolean } {
+  const ground = window.innerHeight - PET_FLOOR_OFFSET;
+  const r = dockRect();
+  const cx = x + BOX_W / 2;
+  if (r && cx + FEET_HALF > r.left && cx - FEET_HALF < r.right) {
+    return { y: Math.min(ground, r.top + 4 - BOX_H), onDock: true };
+  }
+  return { y: ground, onDock: false };
+}
 const IDLE_SLEEP_MS = 30000;
 const ACTIVITY_MS = 18000;
 /** Side-view walk cycle (faces right): stride, passing, other stride, passing. */
 const WALK_CYCLE: SpriteKey[] = ['walk-a', 'walk-pass', 'walk-b', 'walk-pass'];
 const WALK_FRAME_MS = 170;
+/** On top of the dock she crawls. Placeholder: walk frames until the crawl drawings arrive. */
+const CRAWL_CYCLE: SpriteKey[] = WALK_CYCLE;
 const PRELOAD = [
   '/pet/pull.webp',
   ...['listen', 'front', 'left', 'blink', 'think', 'talk', 'talk-front', 'wake', 'hug', 'eggtart'].map((k) => `/pet/sit-${k}.webp`),
@@ -132,6 +154,10 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   }));
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [walkFrame, setWalkFrame] = useState(0);
+  /** Climbing onto or down from the dock; null while on level ground. */
+  const [climb, setClimb] = useState<'up' | 'down' | null>(null);
+  /** True for a moment after she is dropped, so only the fall is animated (not climbing). */
+  const [falling, setFalling] = useState(false);
   const [mood, setMood] = useState<PetMood>('idle');
   const [routine, setRoutine] = useState<Routine>(() => getRoutine());
   const [microToast, setMicroToast] = useState<string | null>(null);
@@ -275,14 +301,29 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     const step = () => {
       if (moodRef.current === 'walk' && walkTargetRef.current !== null && !dragRef.current) {
         const target = walkTargetRef.current;
-        const diff = target - posRef.current.x;
+        const { x, y } = posRef.current;
         const speed = routineRef.current.scene === 'run' ? 2.6 : 1.1;
-        if (Math.abs(diff) <= speed) {
-          setPos((p) => ({ ...p, x: target }));
-          walkTargetRef.current = null;
-          setMood('idle');
+        const dir = Math.sign(target - x);
+        const LOOK = 6;
+        const ahead = floorAt(x + dir * LOOK);
+        if (Math.abs(ahead.y - y) > 2) {
+          // At the edge of the dock: climb up onto it, or hop down off it, before moving on.
+          const up = ahead.y < y;
+          setClimb(up ? 'up' : 'down');
+          const dy = up ? -1.6 : 4.5;
+          const ny = up ? Math.max(ahead.y, y + dy) : Math.min(ahead.y, y + dy);
+          setPos((p) => ({ x: p.x + (up ? 0 : dir * 0.6), y: ny }));
         } else {
-          setPos((p) => ({ ...p, x: p.x + Math.sign(diff) * speed }));
+          setClimb(null);
+          const diff = target - x;
+          // Keep the height she is at; any change of level goes through the climb branch above.
+          if (Math.abs(diff) <= speed) {
+            setPos({ x: target, y });
+            walkTargetRef.current = null;
+            setMood('idle');
+          } else {
+            setPos({ x: x + dir * (ahead.onDock ? speed * 0.7 : speed), y });
+          }
         }
       }
       rafId = requestAnimationFrame(step);
@@ -324,8 +365,9 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         enterHomeRef.current();
       } else {
         // She always drops back to the floor (the container animates `top`).
-        const floorY = window.innerHeight - PET_FLOOR_OFFSET;
-        setPos((p) => ({ ...p, y: floorY }));
+        setFalling(true);
+        window.setTimeout(() => setFalling(false), 520);
+        setPos((p) => ({ ...p, y: floorAt(p.x).y }));
         flashMood('happy', 1300);
         triggerToast('呼，差点被拎飞了');
       }
@@ -593,14 +635,17 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       case 'activity':
         return routine.scene === 'night' ? 'night' : 'desk';
       case 'walk':
-        return routine.scene === 'run' ? 'run' : WALK_CYCLE[walkFrame];
+        if (climb === 'up') return 'climb';
+        if (climb === 'down') return 'walk-pass';
+        if (routine.scene === 'run') return 'run';
+        return (pos.y < window.innerHeight - PET_FLOOR_OFFSET - 4 ? CRAWL_CYCLE : WALK_CYCLE)[walkFrame];
       default:
         return 'idle';
     }
   })();
 
   // Side-view sprites (run and walk) face right natively; mirror them to walk left.
-  const flip = (sprite === 'run' || sprite.startsWith('walk')) && facing === 'left';
+  const flip = (sprite === 'run' || sprite.startsWith('walk') || sprite.startsWith('crawl')) && facing === 'left';
 
   const animClass =
     mood === 'drag'
@@ -608,7 +653,9 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       : mood === 'walk'
         ? sprite === 'run'
           ? 'animate-pet-run'
-          : 'animate-pet-step'
+          : sprite === 'climb'
+            ? 'animate-pet-climb'
+            : 'animate-pet-step'
         : mood === 'happy'
           ? 'animate-pet-jump'
           : mood === 'sleep'
@@ -658,7 +705,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     <div
       data-no-snapshot=""
       style={{ left: pos.x, top: pos.y, width: BOX_W, height: BOX_H }}
-      className={`pointer-events-none fixed ${mood === 'drag' ? '' : 'transition-[top] duration-500 ease-[cubic-bezier(0.5,0,0.75,0)]'} ${
+      className={`pointer-events-none fixed ${falling ? 'transition-[top] duration-500 ease-[cubic-bezier(0.5,0,0.75,0)]' : ''} ${
         mood === 'drag' ? 'z-[70]' : 'z-40'
       }`}
     >
@@ -716,7 +763,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         {/* Ground shadow */}
         <div
           className={`pointer-events-none absolute bottom-0 h-2.5 rounded-full bg-[#2B2320]/15 blur-[3px] transition-all duration-300 ${
-            mood === 'drag' ? 'w-8 opacity-40' : mood === 'sleep' ? 'w-24 opacity-70' : 'w-16 opacity-70'
+            mood === 'drag' || climb ? 'w-8 opacity-0' : mood === 'sleep' ? 'w-24 opacity-70' : 'w-16 opacity-70'
           }`}
         />
 
@@ -743,7 +790,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
                 moved: false,
               };
             }}
-            className={`pet-anim pointer-events-auto h-full w-auto select-none touch-none drop-shadow-[0_2px_3px_rgba(43,35,32,0.12)] ${animClass}`}
+            className={`pet-anim pointer-events-auto h-full w-auto select-none touch-none ${animClass}`}
           />
           {/* The speech-bubble hair clip glows softly while she sleeps */}
           {mood === 'sleep' && (

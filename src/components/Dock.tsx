@@ -57,6 +57,7 @@ export function Dock({
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center px-4">
       <div
+        data-dock-bar=""
         onMouseMove={(e) => setMouseX(e.clientX)}
         onMouseLeave={() => setMouseX(null)}
         className="liquid-glass pointer-events-auto flex items-end gap-3 rounded-[22px] px-4 py-2"

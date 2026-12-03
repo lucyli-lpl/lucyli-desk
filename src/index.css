@@ -170,6 +170,17 @@ input, textarea, select {
   animation: pet-hop 0.56s ease-in-out infinite;
 }
 
+/* Pulling herself up: little heaves, one hand over the other. */
+@keyframes pet-climb {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+
+.animate-pet-climb {
+  transform-origin: center top;
+  animation: pet-climb 0.4s ease-in-out infinite;
+}
+
 /* A tiny bob on top of the real leg frames; one bounce per step. */
 @keyframes pet-step {
   0%, 100% { transform: translateY(0); }
