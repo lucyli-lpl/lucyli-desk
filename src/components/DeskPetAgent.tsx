@@ -20,7 +20,7 @@ import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
 
 type PetMood = 'idle' | 'walk' | 'sleep' | 'drag' | 'happy' | 'activity';
 type Phase = 'desk' | 'entering' | 'tearing' | 'home' | 'leaving';
-type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run' | 'walk-a' | 'walk-pass' | 'walk-b' | 'climb';
+type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run' | 'walk-a' | 'walk-pass' | 'walk-b' | 'climb' | 'crawl-a' | 'crawl-b';
 type RoutineScene = 'run' | 'desk' | 'night' | 'sleep';
 
 interface DeskPetAgentProps {
@@ -41,6 +41,8 @@ const SPRITES: Record<SpriteKey, { src: string; height: number }> = {
   'walk-b': { src: '/pet/walk-b.webp', height: 128 },
   // Hanging from an edge with both hands; reused for pulling herself up onto the dock.
   climb: { src: '/pet/pull.webp', height: 124 },
+  'crawl-a': { src: '/pet/crawl-a.webp', height: 96 },
+  'crawl-b': { src: '/pet/crawl-b.webp', height: 96 },
 };
 
 const BOX_W = 150;
@@ -71,8 +73,8 @@ const ACTIVITY_MS = 18000;
 /** Side-view walk cycle (faces right): stride, passing, other stride, passing. */
 const WALK_CYCLE: SpriteKey[] = ['walk-a', 'walk-pass', 'walk-b', 'walk-pass'];
 const WALK_FRAME_MS = 170;
-/** On top of the dock she crawls. Placeholder: walk frames until the crawl drawings arrive. */
-const CRAWL_CYCLE: SpriteKey[] = WALK_CYCLE;
+/** On top of the dock she crawls on hands and knees. */
+const CRAWL_CYCLE: SpriteKey[] = ['crawl-a', 'crawl-b', 'crawl-a', 'crawl-b'];
 const PRELOAD = [
   '/pet/pull.webp',
   ...['listen', 'front', 'left', 'blink', 'think', 'talk', 'talk-front', 'wake', 'hug', 'eggtart'].map((k) => `/pet/sit-${k}.webp`),
@@ -772,7 +774,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
           style={{ height: SPRITES[sprite].height, transform: flip ? 'scaleX(-1)' : undefined }}
         >
           <img
-            key={sprite.startsWith('walk') ? 'walk' : sprite}
+            key={sprite.startsWith('walk') ? 'walk' : sprite.startsWith('crawl') ? 'crawl' : sprite}
             src={SPRITES[sprite].src}
             alt={`Lucia: ${statusLabel}`}
             title={statusLabel}
