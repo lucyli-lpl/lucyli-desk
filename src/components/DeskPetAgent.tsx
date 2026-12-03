@@ -20,7 +20,7 @@ import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
 
 type PetMood = 'idle' | 'walk' | 'sleep' | 'drag' | 'happy' | 'activity';
 type Phase = 'desk' | 'entering' | 'tearing' | 'home' | 'leaving';
-type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run';
+type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run' | 'walk-a' | 'walk-pass' | 'walk-b';
 type RoutineScene = 'run' | 'desk' | 'night' | 'sleep';
 
 interface DeskPetAgentProps {
@@ -36,6 +36,9 @@ const SPRITES: Record<SpriteKey, { src: string; height: number }> = {
   desk: { src: '/pet/desk.webp', height: 132 },
   night: { src: '/pet/night.webp', height: 132 },
   run: { src: '/pet/run.webp', height: 112 },
+  'walk-a': { src: '/pet/walk-a.webp', height: 128 },
+  'walk-pass': { src: '/pet/walk-pass.webp', height: 128 },
+  'walk-b': { src: '/pet/walk-b.webp', height: 128 },
 };
 
 const BOX_W = 150;
@@ -45,6 +48,9 @@ const DOCK_CLEARANCE = 92;
 const PET_FLOOR_OFFSET = BOX_H + DOCK_CLEARANCE;
 const IDLE_SLEEP_MS = 30000;
 const ACTIVITY_MS = 18000;
+/** Side-view walk cycle (faces right): stride, passing, other stride, passing. */
+const WALK_CYCLE: SpriteKey[] = ['walk-a', 'walk-pass', 'walk-b', 'walk-pass'];
+const WALK_FRAME_MS = 170;
 const PRELOAD = [
   '/pet/pull.webp',
   ...['listen', 'front', 'left', 'blink', 'think', 'talk', 'talk-front', 'wake', 'hug', 'eggtart'].map((k) => `/pet/sit-${k}.webp`),
@@ -121,10 +127,11 @@ function EmphasisMarks({ side }: { side: 'left' | 'right' }) {
 
 export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   const [pos, setPos] = useState(() => ({
-    x: typeof window !== 'undefined' ? Math.max(40, window.innerWidth - BOX_W - 60) : 1040,
+    x: 48, // she lives at the left; the walk sprites face right, into the desktop
     y: typeof window !== 'undefined' ? Math.max(80, window.innerHeight - PET_FLOOR_OFFSET) : 600,
   }));
-  const [facing, setFacing] = useState<'left' | 'right'>('left');
+  const [facing, setFacing] = useState<'left' | 'right'>('right');
+  const [walkFrame, setWalkFrame] = useState(0);
   const [mood, setMood] = useState<PetMood>('idle');
   const [routine, setRoutine] = useState<Routine>(() => getRoutine());
   const [microToast, setMicroToast] = useState<string | null>(null);
@@ -569,6 +576,13 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     lastStrokeXRef.current = e.clientX;
   };
 
+  // Step through the walk cycle while she walks.
+  useEffect(() => {
+    if (mood !== 'walk' || routine.scene === 'run') return;
+    const t = window.setInterval(() => setWalkFrame((f) => (f + 1) % WALK_CYCLE.length), WALK_FRAME_MS);
+    return () => window.clearInterval(t);
+  }, [mood, routine.scene]);
+
   // ----- derived view state -----
   const sprite: SpriteKey = (() => {
     switch (mood) {
@@ -579,14 +593,14 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       case 'activity':
         return routine.scene === 'night' ? 'night' : 'desk';
       case 'walk':
-        return routine.scene === 'run' ? 'run' : 'idle';
+        return routine.scene === 'run' ? 'run' : WALK_CYCLE[walkFrame];
       default:
         return 'idle';
     }
   })();
 
-  // Only the side-view run sprite has a direction; it faces right natively.
-  const flip = sprite === 'run' && facing === 'left';
+  // Side-view sprites (run and walk) face right natively; mirror them to walk left.
+  const flip = (sprite === 'run' || sprite.startsWith('walk')) && facing === 'left';
 
   const animClass =
     mood === 'drag'
@@ -594,7 +608,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       : mood === 'walk'
         ? sprite === 'run'
           ? 'animate-pet-run'
-          : 'animate-pet-waddle'
+          : 'animate-pet-step'
         : mood === 'happy'
           ? 'animate-pet-jump'
           : mood === 'sleep'
@@ -711,7 +725,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
           style={{ height: SPRITES[sprite].height, transform: flip ? 'scaleX(-1)' : undefined }}
         >
           <img
-            key={sprite}
+            key={sprite.startsWith('walk') ? 'walk' : sprite}
             src={SPRITES[sprite].src}
             alt={`Lucia: ${statusLabel}`}
             title={statusLabel}

@@ -170,6 +170,17 @@ input, textarea, select {
   animation: pet-hop 0.56s ease-in-out infinite;
 }
 
+/* A tiny bob on top of the real leg frames; one bounce per step. */
+@keyframes pet-step {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+.animate-pet-step {
+  transform-origin: center bottom;
+  animation: pet-step 0.34s ease-in-out infinite;
+}
+
 .animate-pet-waddle {
   transform-origin: center bottom;
   animation: pet-waddle 0.72s linear infinite;
