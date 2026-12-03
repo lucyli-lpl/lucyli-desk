@@ -143,17 +143,21 @@ export function LuciaHome({
   const inputValRef = useRef('');
   inputValRef.current = input;
 
-  // Scale the room to cover the viewport, centred.
-  const scale = Math.max(w / STAGE_W, h / STAGE_H);
+  // Scale the room to cover the viewport, centred. On screens taller than 16:9 (16:10 laptops, 4:3),
+  // covering would crop the bookshelf and desk at the sides, so the whole width is kept instead and the
+  // room sits on the floor, with plain wall continuing above it. Phones still crop (they get their own layout).
+  const isNarrow = w < 820;
+  const cover = Math.max(w / STAGE_W, h / STAGE_H);
+  const scale = isNarrow ? cover : w / STAGE_W;
   const stageW = STAGE_W * scale;
   const stageH = STAGE_H * scale;
   const stageLeft = (w - stageW) / 2;
-  const stageTop = (h - stageH) / 2;
-  const isNarrow = w < 820;
+  const stageTop = isNarrow || stageH >= h ? (h - stageH) / 2 : h - stageH;
 
   // The chat bubble floats on the wall to the upper right of Lucia, its tail pointing at her.
   const bubbleLeft = Math.max(16, stageLeft + 760 * scale);
-  const bubbleWidth = Math.min(600, w - bubbleLeft - 32);
+  // stop short of the laptop on the desk so it stays clickable
+  const bubbleWidth = Math.min(600, w - bubbleLeft - 32, stageLeft + 1425 * scale - bubbleLeft);
   const bubbleTop = Math.max(24, stageTop + 70 * scale);
   const bubbleHeight = Math.min(stageTop + 690 * scale - bubbleTop, h - bubbleTop - 24);
 
@@ -314,7 +318,13 @@ export function LuciaHome({
       };
 
   return (
-    <div className="fixed inset-0 z-[80] overflow-hidden bg-[#f3e9da]" role="dialog" aria-label="Lucia 的家">
+    <div
+      className="fixed inset-0 z-[80] overflow-hidden"
+      // same colour as the top edge of the room art, so the wall continues seamlessly above it
+      style={{ background: night ? '#D2B49A' : '#F4E6D2' }}
+      role="dialog"
+      aria-label="Lucia 的家"
+    >
       <img
         src={night ? '/home/room-night.webp' : '/home/room-day.webp'}
         alt=""
@@ -410,7 +420,7 @@ export function LuciaHome({
 
       {/* Chat: a giant version of her speech-bubble hair clip, drawn in the room's own style */}
       <div
-        className={`absolute flex flex-col rounded-[30px] border-[2.5px] border-[#2B2320] bg-[#FFFBF3] text-[#2B2320] shadow-[0_6px_0_rgba(43,35,32,0.14)] transition-all duration-500 ${
+        className={`absolute isolate flex flex-col text-[#2B2320] transition-all duration-500 ${
           settled ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
         }`}
         style={
@@ -419,19 +429,27 @@ export function LuciaHome({
             : { left: bubbleLeft, width: bubbleWidth, top: bubbleTop, height: bubbleHeight }
         }
       >
-        {/* Tail pointing down-left at Lucia */}
+        {/* The bubble itself sits on its own layer, so the tail can be drawn over its outline */}
+        <div className="absolute inset-0 -z-10 rounded-[30px] border-[2.5px] border-[#2B2320] bg-[#FFFBF3] shadow-[0_6px_0_rgba(43,35,32,0.14)]" />
+        {/* Tail pointing down-left at Lucia: it opens into the bubble and its outline meets the border */}
         {!isNarrow && (
           <svg
             aria-hidden="true"
-            width="58"
+            width="44"
             height="46"
-            viewBox="0 0 58 46"
-            className="pointer-events-none absolute"
-            style={{ left: -38, bottom: 52 }}
+            viewBox="0 0 44 46"
+            className="pointer-events-none absolute -z-10 overflow-visible"
+            style={{ left: -40, bottom: 54 }}
           >
-            <path d="M58 4 C44 10, 22 22, 2 42 C20 40, 42 32, 58 26" fill="#FFFBF3" />
-            <path d="M58 4 C44 10, 22 22, 2 42 C20 40, 42 32, 58 26" fill="none" stroke="#2B2320" strokeWidth="2.5" strokeLinejoin="round" />
-            <rect x="55.5" y="4" width="4" height="22" fill="#FFFBF3" />
+            <path d="M44 4 C32 10, 20 22, 2 42 C18 40, 32 32, 44 26 Z" fill="#FFFBF3" />
+            <path
+              d="M42.5 4.6 C32 10, 20 22, 2 42 C18 40, 32 32, 42.5 26.6"
+              fill="none"
+              stroke="#2B2320"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
           </svg>
         )}
 
