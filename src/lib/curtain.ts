@@ -207,13 +207,15 @@ export async function captureDesktop(): Promise<HTMLCanvasElement | null> {
   const root = document.getElementById('root');
   if (!root) return null;
   try {
-    const { toCanvas } = await import('html-to-image');
+    const [{ toCanvas }, { fontEmbedCSS }] = await Promise.all([import('html-to-image'), import('./fonts')]);
+    const fonts = await fontEmbedCSS();
     return await toCanvas(root, {
       pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
       width: window.innerWidth,
       height: window.innerHeight,
       backgroundColor: '#f7f2e9',
-      skipFonts: true,
+      // embed our own fonts (so text keeps its width); never crawl stylesheets for others
+      ...(fonts ? { fontEmbedCSS: fonts } : { skipFonts: true }),
       filter: (node) => !(node instanceof HTMLElement && node.dataset.noSnapshot !== undefined),
     });
   } catch {

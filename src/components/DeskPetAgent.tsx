@@ -20,7 +20,10 @@ import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
 
 type PetMood = 'idle' | 'walk' | 'sleep' | 'drag' | 'happy' | 'activity';
 type Phase = 'desk' | 'entering' | 'tearing' | 'home' | 'leaving';
-type SpriteKey = 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run' | 'walk-a' | 'walk-pass' | 'walk-b' | 'climb' | 'crawl-a' | 'crawl-b';
+type SpriteKey =
+  | 'idle' | 'sleep' | 'drag' | 'desk' | 'night' | 'run'
+  | 'walk-a' | 'walk-pass' | 'walk-b' | 'crawl-a' | 'crawl-b'
+  | 'climb-reach' | 'climb-knee' | 'sit-edge' | 'hop' | 'land';
 type RoutineScene = 'run' | 'desk' | 'night' | 'sleep';
 
 interface DeskPetAgentProps {
@@ -39,8 +42,12 @@ const SPRITES: Record<SpriteKey, { src: string; height: number }> = {
   'walk-a': { src: '/pet/walk-a.webp', height: 128 },
   'walk-pass': { src: '/pet/walk-pass.webp', height: 128 },
   'walk-b': { src: '/pet/walk-b.webp', height: 128 },
-  // Hanging from an edge with both hands; reused for pulling herself up onto the dock.
-  climb: { src: '/pet/pull.webp', height: 124 },
+  // Getting onto and off the dock (side view, facing right).
+  'climb-reach': { src: '/pet/climb-reach.webp', height: 119 },
+  'climb-knee': { src: '/pet/climb-knee.webp', height: 121 },
+  'sit-edge': { src: '/pet/sit-edge.webp', height: 105 },
+  hop: { src: '/pet/hop.webp', height: 107 },
+  land: { src: '/pet/land.webp', height: 83 },
   'crawl-a': { src: '/pet/crawl-a.webp', height: 96 },
   'crawl-b': { src: '/pet/crawl-b.webp', height: 96 },
 };
@@ -52,10 +59,18 @@ const PET_FLOOR_OFFSET = BOX_H + 18;
 /** Half the width of her feet; used to decide whether she is standing on the dock. */
 const FEET_HALF = 30;
 
-/** Where the dock bar is right now (it grows on hover, so measure live). */
+/**
+ * Where the dock bar is. Measured at most every 250ms: reading layout every
+ * animation frame forces the browser to re-layout and makes her stutter.
+ */
+let dockCache: { r: DOMRect | null; at: number } = { r: null, at: -1e9 };
 function dockRect(): DOMRect | null {
-  const el = document.querySelector('[data-dock-bar]');
-  return el ? el.getBoundingClientRect() : null;
+  const now = performance.now();
+  if (now - dockCache.at > 250) {
+    const el = document.querySelector('[data-dock-bar]');
+    dockCache = { r: el ? el.getBoundingClientRect() : null, at: now };
+  }
+  return dockCache.r;
 }
 
 /** The surface under her at box position x: the dock top where the dock is, the floor elsewhere. */
@@ -67,6 +82,35 @@ function floorAt(x: number): { y: number; onDock: boolean } {
     return { y: Math.min(ground, r.top + 4 - BOX_H), onDock: true };
   }
   return { y: ground, onDock: false };
+}
+/**
+ * For poses that hold on to the dock edge: how far down the drawing the edge sits
+ * (0 = top of the drawing, 1 = bottom). Used to line her forearms, hands or seat up with the dock top.
+ */
+const LEDGE_AT: Partial<Record<SpriteKey, number>> = { 'climb-reach': 0.47, 'climb-knee': 0.68, 'sit-edge': 0.75 };
+/** Box y that puts a ledge pose's edge line exactly on the dock top. */
+function ledgeY(key: SpriteKey, dockTop: number): number {
+  const h = SPRITES[key].height;
+  return dockTop - BOX_H + (1 - (LEDGE_AT[key] ?? 1)) * h;
+}
+/**
+ * Where across the drawing (facing right, 0 = left edge) the part touching the dock edge sits:
+ * forearms and hands for the climb, the front of the thighs for sitting.
+ */
+const CONTACT_AT: Partial<Record<SpriteKey, { f: number; aspect: number; inset: number }>> = {
+  'climb-reach': { f: 0.9, aspect: 207 / 298, inset: 12 },
+  'climb-knee': { f: 0.78, aspect: 200 / 302, inset: 14 },
+  'sit-edge': { f: 0.56, aspect: 160 / 262, inset: 2 },
+};
+/**
+ * Box x that puts a ledge pose's contact point on the dock edge.
+ * `inside` is the direction (+1 / -1) in which the dock lies from that edge; `dir` is the way she faces.
+ */
+function ledgeX(key: SpriteKey, edge: number, inside: number, dir: number): number {
+  const c = CONTACT_AT[key]!;
+  const w = SPRITES[key].height * c.aspect;
+  const off = (BOX_W - w) / 2 + (dir > 0 ? c.f : 1 - c.f) * w;
+  return edge + inside * c.inset - off;
 }
 const IDLE_SLEEP_MS = 30000;
 const ACTIVITY_MS = 18000;
@@ -156,8 +200,18 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   }));
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [walkFrame, setWalkFrame] = useState(0);
-  /** Climbing onto or down from the dock; null while on level ground. */
-  const [climb, setClimb] = useState<'up' | 'down' | null>(null);
+  /** Which part of getting on/off the dock she is in; null while on level ground. */
+  const [climb, setClimb] = useState<'reach' | 'knee' | 'sit' | 'hop' | 'land' | null>(null);
+  const climbRef = useRef<typeof climb>(null);
+  const setClimbStage = (c: typeof climb) => {
+    if (climbRef.current !== c) {
+      climbRef.current = c;
+      setClimb(c);
+    }
+  };
+  /** Whether she is up on the dock; only changes when she gets on or off. */
+  const [onDock, setOnDock] = useState(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
   /** True for a moment after she is dropped, so only the fall is animated (not climbing). */
   const [falling, setFalling] = useState(false);
   const [mood, setMood] = useState<PetMood>('idle');
@@ -194,8 +248,21 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   } | null>(null);
 
   const walkTargetRef = useRef<number | null>(null);
+  /** Live position. Animation frames move the DOM directly from here, without re-rendering React. */
   const posRef = useRef(pos);
-  posRef.current = pos;
+  const movePet = (x: number, y: number) => {
+    posRef.current = { x, y };
+    if (boxRef.current) boxRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  };
+  /** Occasionally copy the live position into React state (for bubble placement etc). */
+  const lastSyncRef = useRef(0);
+  const syncPos = (force = false) => {
+    const now = performance.now();
+    if (force || now - lastSyncRef.current > 300) {
+      lastSyncRef.current = now;
+      setPos({ ...posRef.current });
+    }
+  };
   const moodRef = useRef(mood);
   moodRef.current = mood;
   const phaseRef = useRef(phase);
@@ -300,33 +367,113 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     }, 3600);
 
     let rafId = 0;
-    const step = () => {
+    let last = performance.now();
+    /** A getting-on/off-the-dock move in progress. */
+    let move: null | {
+      kind: 'up' | 'down';
+      t0: number;
+      x0: number;
+      y0: number;
+      y1: number;
+      dir: number;
+      /** x of the dock edge she is climbing over */
+      edge: number;
+    } = null;
+    const REACH_MS = 520;
+    const KNEE_MS = 420;
+    const SIT_MS = 380;
+    const HOP_MS = 360;
+    const LAND_MS = 240;
+    const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
       if (moodRef.current === 'walk' && walkTargetRef.current !== null && !dragRef.current) {
         const target = walkTargetRef.current;
         const { x, y } = posRef.current;
-        const speed = routineRef.current.scene === 'run' ? 2.6 : 1.1;
-        const dir = Math.sign(target - x);
-        const LOOK = 6;
-        const ahead = floorAt(x + dir * LOOK);
-        if (Math.abs(ahead.y - y) > 2) {
-          // At the edge of the dock: climb up onto it, or hop down off it, before moving on.
-          const up = ahead.y < y;
-          setClimb(up ? 'up' : 'down');
-          const dy = up ? -1.6 : 4.5;
-          const ny = up ? Math.max(ahead.y, y + dy) : Math.min(ahead.y, y + dy);
-          setPos((p) => ({ x: p.x + (up ? 0 : dir * 0.6), y: ny }));
-        } else {
-          setClimb(null);
-          const diff = target - x;
-          // Keep the height she is at; any change of level goes through the climb branch above.
-          if (Math.abs(diff) <= speed) {
-            setPos({ x: target, y });
-            walkTargetRef.current = null;
-            setMood('idle');
+        const run = routineRef.current.scene === 'run';
+
+        if (move) {
+          const t = now - move.t0;
+          const dockTop = (move.kind === 'up' ? move.y1 : move.y0) - 4 + BOX_H;
+          const ground = move.kind === 'up' ? move.y0 : move.y1;
+          if (move.kind === 'up') {
+            // Forearms on the ledge and heave; then a knee over the top; then up and away.
+            if (t < REACH_MS) {
+              setClimbStage('reach');
+              const yR = ledgeY('climb-reach', dockTop);
+              // a little jump from the ground to grab the edge
+              const p = Math.min(1, t / 160);
+              const xR = ledgeX('climb-reach', move.edge, move.dir, move.dir);
+              movePet(move.x0 + (xR - move.x0) * easeInOut(p), ground + (yR - ground) * easeInOut(p));
+            } else if (t < REACH_MS + KNEE_MS) {
+              setClimbStage('knee');
+              const p = (t - REACH_MS) / KNEE_MS;
+              const xK = ledgeX('climb-knee', move.edge, move.dir, move.dir);
+              movePet(xK + move.dir * 6 * easeInOut(p), ledgeY('climb-knee', dockTop));
+            } else {
+              // stand up just inside the edge so the floor check agrees she is on the dock
+              movePet(move.edge + move.dir * (FEET_HALF + 8) - BOX_W / 2, dockTop + 4 - BOX_H);
+              move = null;
+              setClimbStage(null);
+              setOnDock(true);
+              syncPos(true);
+            }
           } else {
-            setPos({ x: x + dir * (ahead.onDock ? speed * 0.7 : speed), y });
+            // Sit on the edge for a beat, hop down with a little arc, land in a crouch.
+            const yS = ledgeY('sit-edge', dockTop);
+            const xS = ledgeX('sit-edge', move.edge, -move.dir, move.dir);
+            const xL = move.edge + move.dir * (FEET_HALF + 14) - BOX_W / 2;
+            if (t < SIT_MS) {
+              setClimbStage('sit');
+              movePet(xS, yS);
+            } else if (t < SIT_MS + HOP_MS) {
+              const p = (t - SIT_MS) / HOP_MS;
+              setClimbStage('hop');
+              const arc = -22 * Math.sin(Math.PI * p);
+              movePet(xS + (xL - xS) * p, yS + (ground - yS) * p * p + arc);
+            } else if (t < SIT_MS + HOP_MS + LAND_MS) {
+              if (climbRef.current !== 'land') setOnDock(false);
+              setClimbStage('land');
+              movePet(xL, ground);
+            } else {
+              move = null;
+              setClimbStage(null);
+              syncPos(true);
+            }
+          }
+        } else {
+          const dir = Math.sign(target - x);
+          const ahead = floorAt(x + dir * 6);
+          if (Math.abs(ahead.y - y) > 2) {
+            const kind = ahead.y < y ? 'up' : 'down';
+            const r = dockRect();
+            const edge = r
+              ? kind === 'up'
+                ? dir > 0 ? r.left : r.right
+                : dir > 0 ? r.right : r.left
+              : x + BOX_W / 2;
+            move = { kind, t0: now, x0: x, y0: y, y1: ahead.y, dir, edge };
+          } else {
+            // px per second: walking, jogging, crawling on the dock
+            const speed = ahead.onDock ? 46 : run ? 156 : 66;
+            const diff = target - x;
+            if (Math.abs(diff) <= speed * dt) {
+              movePet(target, y);
+              walkTargetRef.current = null;
+              setMood('idle');
+              syncPos(true);
+            } else {
+              movePet(x + dir * speed * dt, y);
+              syncPos();
+            }
           }
         }
+      } else if (move) {
+        // Interrupted (picked up, chatting): abandon the move cleanly.
+        move = null;
+        setClimbStage(null);
       }
       rafId = requestAnimationFrame(step);
     };
@@ -350,10 +497,10 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         stopActivity();
         if (moodRef.current !== 'drag') setMood('drag');
       }
-      setPos({
-        x: Math.max(12, Math.min(window.innerWidth - BOX_W, dragRef.current.origX + dx)),
-        y: Math.max(52, Math.min(window.innerHeight - PET_FLOOR_OFFSET, dragRef.current.origY + dy)),
-      });
+      movePet(
+        Math.max(12, Math.min(window.innerWidth - BOX_W, dragRef.current.origX + dx)),
+        Math.max(52, Math.min(window.innerHeight - PET_FLOOR_OFFSET, dragRef.current.origY + dy))
+      );
     };
 
     const onPointerUp = () => {
@@ -366,10 +513,15 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         // A click: wake up / interrupt the activity and toggle the chat.
         enterHomeRef.current();
       } else {
-        // She always drops back to the floor (the container animates `top`).
+        // She always drops back to whatever surface is under her (the container animates the fall).
+        const landing = floorAt(posRef.current.x);
         setFalling(true);
         window.setTimeout(() => setFalling(false), 520);
-        setPos((p) => ({ ...p, y: floorAt(p.x).y }));
+        requestAnimationFrame(() => {
+          movePet(posRef.current.x, landing.y);
+          setOnDock(landing.onDock);
+          syncPos(true);
+        });
         flashMood('happy', 1300);
         triggerToast('呼，差点被拎飞了');
       }
@@ -637,17 +789,22 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       case 'activity':
         return routine.scene === 'night' ? 'night' : 'desk';
       case 'walk':
-        if (climb === 'up') return 'climb';
-        if (climb === 'down') return 'walk-pass';
+        if (climb === 'reach') return 'climb-reach';
+        if (climb === 'knee') return 'climb-knee';
+        if (climb === 'sit') return 'sit-edge';
+        if (climb === 'hop') return 'hop';
+        if (climb === 'land') return 'land';
+        if (onDock) return CRAWL_CYCLE[walkFrame];
         if (routine.scene === 'run') return 'run';
-        return (pos.y < window.innerHeight - PET_FLOOR_OFFSET - 4 ? CRAWL_CYCLE : WALK_CYCLE)[walkFrame];
+        return WALK_CYCLE[walkFrame];
       default:
         return 'idle';
     }
   })();
 
   // Side-view sprites (run and walk) face right natively; mirror them to walk left.
-  const flip = (sprite === 'run' || sprite.startsWith('walk') || sprite.startsWith('crawl')) && facing === 'left';
+  const SIDE_VIEW: SpriteKey[] = ['run', 'walk-a', 'walk-pass', 'walk-b', 'crawl-a', 'crawl-b', 'climb-reach', 'climb-knee', 'sit-edge', 'hop', 'land'];
+  const flip = SIDE_VIEW.includes(sprite) && facing === 'left';
 
   const animClass =
     mood === 'drag'
@@ -655,8 +812,10 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       : mood === 'walk'
         ? sprite === 'run'
           ? 'animate-pet-run'
-          : sprite === 'climb'
-            ? 'animate-pet-climb'
+          : climb
+            ? climb === 'reach'
+              ? 'animate-pet-climb'
+              : ''
             : 'animate-pet-step'
         : mood === 'happy'
           ? 'animate-pet-jump'
@@ -706,8 +865,16 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   return (
     <div
       data-no-snapshot=""
-      style={{ left: pos.x, top: pos.y, width: BOX_W, height: BOX_H }}
-      className={`pointer-events-none fixed ${falling ? 'transition-[top] duration-500 ease-[cubic-bezier(0.5,0,0.75,0)]' : ''} ${
+      ref={boxRef}
+      style={{
+        left: 0,
+        top: 0,
+        width: BOX_W,
+        height: BOX_H,
+        transform: `translate3d(${posRef.current.x}px, ${posRef.current.y}px, 0)`,
+        willChange: 'transform',
+      }}
+      className={`pointer-events-none fixed ${falling ? 'transition-transform duration-500 ease-[cubic-bezier(0.5,0,0.75,0)]' : ''} ${
         mood === 'drag' ? 'z-[70]' : 'z-40'
       }`}
     >
@@ -787,8 +954,8 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
               dragRef.current = {
                 startX: e.clientX,
                 startY: e.clientY,
-                origX: pos.x,
-                origY: pos.y,
+                origX: posRef.current.x,
+                origY: posRef.current.y,
                 moved: false,
               };
             }}

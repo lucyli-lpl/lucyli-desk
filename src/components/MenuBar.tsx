@@ -28,7 +28,7 @@ export function MenuBar({ dataSource, onlineCount, onReplayBoot }: MenuBarProps)
   }, []);
 
   return (
-    <header className="liquid-glass-subtle fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-between px-4 text-[12px] text-stone-800">
+    <header className="liquid-glass-subtle fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-between whitespace-nowrap px-4 text-[12px] text-stone-800">
       <div className="flex items-center gap-3">
         <button
           onClick={onReplayBoot}
@@ -48,7 +48,7 @@ export function MenuBar({ dataSource, onlineCount, onReplayBoot }: MenuBarProps)
               ? 'Supabase Realtime 多人实时光标已开启'
               : '本地模式（连接 Supabase 后开启多人实时光标）'
           }
-          className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-600"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-600"
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
@@ -57,7 +57,7 @@ export function MenuBar({ dataSource, onlineCount, onReplayBoot }: MenuBarProps)
           />
           {onlineCount} online
         </span>
-        <span className="font-medium tabular-nums tracking-tight">{clock}</span>
+        <span className="shrink-0 font-medium tabular-nums tracking-tight">{clock}</span>
       </div>
     </header>
   );
