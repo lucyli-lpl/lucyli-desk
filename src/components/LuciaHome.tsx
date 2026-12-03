@@ -462,19 +462,19 @@ export function LuciaHome({
           </svg>
         )}
 
-        <div className="flex items-center justify-between px-6 pb-2 pt-5">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
+          <div className="flex min-w-0 items-center gap-2">
             <ClipIcon className="h-6 w-7" />
-            <div>
+            <div className="min-w-0">
               <div className="text-[15px] font-bold tracking-[-0.01em]">Lucia</div>
-              <div className="text-[11.5px] text-[#2B2320]/55">
+              <div className="truncate text-[11.5px] text-[#2B2320]/55">
                 {night ? t('home.subNight') : t('home.subDay')}
               </div>
             </div>
           </div>
           <button
             onClick={onLeave}
-            className="inline-flex items-center gap-1 rounded-full border-2 border-[#2B2320] bg-[#F6EFE3] px-3 py-1 text-[12px] font-semibold transition hover:-translate-y-0.5 hover:bg-[#F3E2C7]"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#2B2320] bg-[#F6EFE3] px-3 py-1 text-[12px] font-semibold transition hover:-translate-y-0.5 hover:bg-[#F3E2C7]"
           >
             <LogOut className="h-3.5 w-3.5" />
             {t('home.leave')}
@@ -515,12 +515,19 @@ export function LuciaHome({
         </div>
 
         {isNarrow ? (
-          <div className="flex gap-1.5 overflow-x-auto px-5 pb-2">
+          // Scrolls sideways inside the bubble (not out to its border); the soft fade on the right says there is more.
+          <div
+            className="no-scrollbar mx-5 mb-2 flex gap-1.5 overflow-x-auto"
+            style={{
+              maskImage: 'linear-gradient(to right, #000 calc(100% - 28px), transparent)',
+              WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 28px), transparent)',
+            }}
+          >
             {quickPrompts.map((p) => (
               <button
                 key={p}
                 onClick={() => submit(p)}
-                className="shrink-0 rounded-full border-2 border-[#2B2320]/80 bg-[#F6EFE3] px-2.5 py-1 text-[12px]"
+                className="shrink-0 whitespace-nowrap rounded-full border-2 border-[#2B2320]/80 bg-[#F6EFE3] px-2.5 py-1 text-[12px] last:mr-6"
               >
                 {p}
               </button>

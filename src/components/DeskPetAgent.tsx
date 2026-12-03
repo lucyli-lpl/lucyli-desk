@@ -845,6 +845,13 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
             : 'animate-pet-sway';
 
   const openLeft = pos.x > (typeof window !== 'undefined' ? window.innerWidth / 2 : 600);
+  // The greeting opens towards the middle of the screen, but never past either edge (phones are narrow).
+  const GREETING_W = 256;
+  const vwNow = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const greetingLeft = Math.min(
+    Math.max(openLeft ? BOX_W - GREETING_W : 0, 8 - pos.x),
+    vwNow - 8 - GREETING_W - pos.x
+  );
   const statusLabel =
     mood === 'activity' ? t(routine.label) : mood === 'sleep' ? t('pet.status.sleep') : t('pet.status.idle');
 
@@ -914,10 +921,8 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
       {showGreeting && (
         <div
           onClick={() => enterHome()}
-          className={`liquid-glass pointer-events-auto absolute w-64 rounded-2xl p-3.5 text-left transition-all duration-300 ${
-            openLeft ? 'right-0' : 'left-0'
-          }`}
-          style={{ bottom: BOX_H + 6 }}
+          className="liquid-glass pointer-events-auto absolute w-64 rounded-2xl p-3.5 text-left transition-all duration-300"
+          style={{ bottom: BOX_H + 6, left: greetingLeft }}
         >
           <div className="mb-1 flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-800">
