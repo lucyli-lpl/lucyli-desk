@@ -262,3 +262,7 @@ input, textarea, select {
     inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
     0 4px 14px rgba(84, 65, 42, 0.08);
 }
+
+/* Horizontal chip rows: swipeable, without a scrollbar track */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

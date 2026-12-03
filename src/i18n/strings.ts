@@ -43,7 +43,7 @@ export const STRINGS = {
 
   // Lucia's home
   'home.aria': { en: "Lucia's home", zh: 'Lucia 的家' },
-  'home.subDay': { en: 'Sit down and talk about Lucy', zh: '坐下聊聊 Lucy 吧' },
+  'home.subDay': { en: "Let's talk about Lucy", zh: '坐下聊聊 Lucy 吧' },
   'home.subNight': { en: "It's night in Shanghai, you just woke her up", zh: '上海这会儿是晚上，她刚被你叫醒' },
   'home.leave': { en: 'Back to desktop', zh: '回到桌面' },
   'home.hint': { en: 'Everything in the room is clickable: each thing asks me a question', zh: '房间里的东西都可以点，点一下就是问我一个问题' },
