@@ -332,12 +332,14 @@ export default function App() {
 
       {/* Center Minimal Editorial Hero Intro on Desktop */}
       <main className="pointer-events-none fixed inset-0 z-0 flex flex-col items-center justify-center px-6 pb-[40vh] pt-28 text-center sm:pb-10 sm:pt-0">
-        <h1 className="max-w-3xl text-[36px] font-bold tracking-[-0.035em] leading-[1.18] text-black sm:text-[52px]">
-          {t('hero.line1')}
+        <h1 lang="en" className="max-w-3xl text-[36px] font-bold tracking-[-0.035em] leading-[1.18] text-black sm:text-[52px]">
+          {/* The one-line intro stays in English in both languages, like the wallpaper. */}
+          I am Lucy,
           <br />
-          {t('hero.line2')}{' '}
-          <span className="inline-block border-b-[3px] border-black/20 pb-0.5">{t('hero.word')}</span>
-          {t('hero.line2b')}
+          an AI <span className="inline-block border-b-[3px] border-black/20 pb-0.5">builder</span>{' '}
+          {/* phones: "who ships." gets its own line instead of leaving "ships." alone */}
+          <br className="sm:hidden" />
+          who ships.
         </h1>
       </main>
 

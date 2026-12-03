@@ -69,8 +69,8 @@ const RULES: Rule[] = [
   {
     keys: ['mbti', '星座', '性格', '介绍', '是谁', 'who', 'personality', 'introduce'],
     text: () => ({
-      en: `Lucy is an AI product manager building internal AI agents at ${PINLU_PERSONA.company.en}. ${PINLU_PERSONA.mbti}, ${PINLU_PERSONA.zodiac.en}: lots of ideas, moves fast, wants to get her hands on anything new first. She has a picky eye, can't stand cookie-cutter templates or tricks for show, and loves small, sharp products you get at a glance.`,
-      zh: `Lucy 是一名 AI 产品经理，现在在百胜中国做企业内部的 AI agent。${PINLU_PERSONA.mbti}，${PINLU_PERSONA.zodiac.zh}，点子多、行动快，什么新东西都想先上手试试。她审美挑剔，讨厌千篇一律的模板和为了炫技的花活，偏爱小而精、一眼就懂的好产品。`,
+      en: `On paper Lucy is an AI product manager, building internal AI agents at ${PINLU_PERSONA.company.en}, but she'd rather call herself an AI builder: she builds things herself, end to end, and owns how they turn out. ${PINLU_PERSONA.mbti}, ${PINLU_PERSONA.zodiac.en}: lots of ideas, moves fast, wants to get her hands on anything new first. She has a picky eye, can't stand cookie-cutter templates or tricks for show, and loves small, sharp products you get at a glance.`,
+      zh: `Lucy 的职位是 AI 产品经理，现在在百胜中国做企业内部的 AI agent，但她更愿意叫自己 AI builder：习惯亲手把东西从头做到上线，并为结果负责。${PINLU_PERSONA.mbti}，${PINLU_PERSONA.zodiac.zh}，点子多、行动快，什么新东西都想先上手试试。她审美挑剔，讨厌千篇一律的模板和为了炫技的花活，偏爱小而精、一眼就懂的好产品。`,
     }),
     action: OPEN_ABOUT,
   },

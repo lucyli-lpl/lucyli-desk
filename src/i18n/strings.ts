@@ -5,17 +5,13 @@
 export const STRINGS = {
   // Menu bar
   'menu.replayBoot': { en: 'Replay the welcome screen', zh: '重播开机欢迎页' },
-  'menu.role': { en: 'AI Product Manager', zh: 'AI 产品经理' },
+  'menu.role': { en: 'AI Builder', zh: 'AI Builder' },
   'menu.online': { en: '{n} online', zh: '{n} 人在线' },
   'menu.liveOn': { en: 'Live cursors are on (Supabase Realtime)', zh: 'Supabase Realtime 多人实时光标已开启' },
   'menu.liveOff': { en: 'Local mode (live cursors turn on with Supabase)', zh: '本地模式（连接 Supabase 后开启多人实时光标）' },
   'menu.langSwitch': { en: 'Switch language', zh: '切换语言' },
 
   // Desktop
-  'hero.line1': { en: 'I am Lucy,', zh: '我是 Lucy，' },
-  'hero.line2': { en: 'AI PM building', zh: '做' },
-  'hero.word': { en: 'agents', zh: 'Agent' },
-  'hero.line2b': { en: '.', zh: ' 的 AI 产品经理。' },
   'app.works': { en: 'Works', zh: '作品集' },
   'app.shiplog': { en: 'ShipLog', zh: 'ShipLog' },
   'app.about': { en: 'About Me', zh: '关于我' },
