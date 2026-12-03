@@ -323,15 +323,8 @@ export default function App() {
         <h1 className="max-w-3xl text-[36px] font-bold tracking-[-0.035em] leading-[1.18] text-black sm:text-[52px]">
           I am Lucy,
           <br />
-          AI PM in{' '}
-          <a
-            href="https://www.yumchina.com/"
-            target="_blank"
-            rel="noreferrer"
-            className="pointer-events-auto inline-block border-b-[3px] border-black/20 pb-0.5 transition-colors hover:border-black"
-          >
-            YUMC
-          </a>
+          AI PM building{' '}
+          <span className="inline-block border-b-[3px] border-black/20 pb-0.5">agents</span>
           .
         </h1>
       </main>
