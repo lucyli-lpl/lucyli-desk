@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
+import { useLang } from '../../i18n';
 
 const ARCHIVE_URL = 'https://lost-archive-bureau.vercel.app';
 
 export function LostArchiveApp() {
+  const { t } = useLang();
   const [reloadKey, setReloadKey] = useState(0);
 
   return (
@@ -12,7 +14,7 @@ export function LostArchiveApp() {
       <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-900/95 px-3 text-[11.5px]">
         <button
           onClick={() => setReloadKey((k) => k + 1)}
-          title="重新加载"
+          title={t('archive.reload')}
           className="rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
         >
           <RefreshCw className="h-3.5 w-3.5" />
@@ -26,10 +28,10 @@ export function LostArchiveApp() {
           href={ARCHIVE_URL}
           target="_blank"
           rel="noreferrer"
-          title="在新标签页全屏打开"
+          title={t('archive.openFullTitle')}
           className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
         >
-          全屏打开
+          {t('archive.openFull')}
           <ExternalLink className="h-3 w-3" />
         </a>
       </div>

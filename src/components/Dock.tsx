@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { GripVertical, type LucideIcon } from 'lucide-react';
+import { useLang } from '../i18n';
 
 export interface DockItem {
   id: string;
@@ -25,6 +26,8 @@ interface DockProps {
   widgetSummary: DockWidgetSummary;
   onStartWidgetTearOff: (e: React.PointerEvent) => void;
   onClickDockedWidget: () => void;
+  /** phones: smaller icons, no magnification */
+  compact?: boolean;
 }
 
 export function Dock({
@@ -35,14 +38,16 @@ export function Dock({
   widgetSummary,
   onStartWidgetTearOff,
   onClickDockedWidget,
+  compact = false,
 }: DockProps) {
+  const { t } = useLang();
   const [mouseX, setMouseX] = useState<number | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // True macOS Dock physics: adjust real width/height so icons push neighbors apart cleanly without overlap
   const getSize = (idx: number) => {
-    const base = 46;
-    if (mouseX === null || isDraggingWidget) return base;
+    const base = compact ? 44 : 46;
+    if (compact || mouseX === null || isDraggingWidget) return base;
     const el = itemRefs.current[idx];
     if (!el) return base;
     const rect = el.getBoundingClientRect();
@@ -60,7 +65,7 @@ export function Dock({
         data-dock-bar=""
         onMouseMove={(e) => setMouseX(e.clientX)}
         onMouseLeave={() => setMouseX(null)}
-        className="liquid-glass pointer-events-auto flex items-end gap-3 rounded-[22px] px-4 py-2"
+        className={`liquid-glass pointer-events-auto flex items-end rounded-[22px] py-2 ${compact ? 'gap-2.5 px-3' : 'gap-3 px-4'}`}
       >
         {items.map((item, idx) => {
           const Icon = item.icon;
@@ -111,7 +116,7 @@ export function Dock({
             >
               {!isDraggingWidget && (
                 <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-zinc-900/90 px-2.5 py-1 text-[10.5px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
-                  向上拖出到桌面 ↗
+                  {t('dock.dragOut')} ↗
                 </span>
               )}
 

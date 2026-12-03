@@ -1,3 +1,5 @@
+import type { Bi } from './i18n';
+
 export type ProjectStatus = 'idea' | 'scoping' | 'building' | 'polishing' | 'shipped';
 
 export type DecisionCategory =
@@ -55,34 +57,34 @@ export interface LaunchPlaybook {
 
 export const STATUS_META: Record<
   ProjectStatus,
-  { label: string; short: string; color: string; dot: string }
+  { label: Bi; short: string; color: string; dot: string }
 > = {
   idea: {
-    label: '灵感池',
+    label: { en: 'Idea pool', zh: '灵感池' },
     short: 'Idea',
     color: 'border-zinc-700/80 bg-zinc-900/70 text-zinc-300',
     dot: 'bg-zinc-400',
   },
   scoping: {
-    label: '范围锁定',
+    label: { en: 'Scoping', zh: '范围锁定' },
     short: 'Scoping',
     color: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
     dot: 'bg-amber-400',
   },
   building: {
-    label: '开发中',
+    label: { en: 'Building', zh: '开发中' },
     short: 'Building',
     color: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
     dot: 'bg-sky-400',
   },
   polishing: {
-    label: '打磨上线',
+    label: { en: 'Polishing', zh: '打磨上线' },
     short: 'Polishing',
     color: 'border-violet-500/30 bg-violet-500/10 text-violet-300',
     dot: 'bg-violet-400',
   },
   shipped: {
-    label: '已发布',
+    label: { en: 'Shipped', zh: '已发布' },
     short: 'Shipped',
     color: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
     dot: 'bg-emerald-400',
@@ -99,26 +101,26 @@ export const STATUS_ORDER: ProjectStatus[] = [
 
 export const DECISION_CATEGORY_META: Record<
   DecisionCategory,
-  { label: string; badge: string }
+  { label: Bi; badge: string }
 > = {
   scope_cut: {
-    label: '范围砍减',
+    label: { en: 'Scope cut', zh: '范围砍减' },
     badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
   },
   pivot: {
-    label: '方案调整',
+    label: { en: 'Pivot', zh: '方案调整' },
     badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
   },
   tech_choice: {
-    label: '技术选型',
+    label: { en: 'Tech choice', zh: '技术选型' },
     badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
   },
   taste_upgrade: {
-    label: 'Taste 升级',
+    label: { en: 'Taste upgrade', zh: 'Taste 升级' },
     badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
   },
   milestone: {
-    label: '关键里程碑',
+    label: { en: 'Milestone', zh: '关键里程碑' },
     badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
   },
 };

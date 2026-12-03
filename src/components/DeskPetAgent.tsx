@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { generatePersonaReply, PINLU_PERSONA } from '../data/persona';
+import { tx, useLang } from '../i18n';
+import type { StringKey } from '../i18n/strings';
 import { clothSupported, runCloth } from '../lib/cloth';
 import { captureDesktop, runCurtain } from '../lib/curtain';
 import { LuciaHome, type HomeMessage, type HomeMood } from './LuciaHome';
@@ -29,6 +31,8 @@ type RoutineScene = 'run' | 'desk' | 'night' | 'sleep';
 interface DeskPetAgentProps {
   bootFinished: boolean;
   onOpenApp: (id: string) => void;
+  /** Step out of sight (phones, while a full-screen window is open). */
+  tucked?: boolean;
 }
 
 /** Display height (px) per sprite; widths follow each image's aspect ratio. */
@@ -133,7 +137,13 @@ const PRELOAD = [
  * at sentence ends, grouped so the pieces come out roughly even.
  */
 function splitReply(text: string): string[] {
-  const sentences = text.match(/[^。！？!?；]+[。！？!?；]?/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
+  // Chinese: split after full-width punctuation. English: after . ! ? followed by a space
+  // (so "Next.js" and "99.5%" stay whole).
+  const cjk = /[\u4e00-\u9fff]/.test(text);
+  const sentences = (cjk
+    ? text.match(/[^。！？!?；]+[。！？!?；]?/g)?.map((s) => s.trim())
+    : text.split(/(?<=[.!?])\s+/).map((s) => s.trim() + ' ')
+  )?.filter((s) => s.trim()) ?? [text];
   if (sentences.length <= 1) return [text];
   const parts = Math.min(3, sentences.length);
   const target = text.length / parts;
@@ -157,7 +167,7 @@ const prefersReducedMotion = () =>
 
 interface Routine {
   scene: RoutineScene;
-  label: string;
+  label: StringKey;
 }
 
 function shanghaiHour(): number {
@@ -171,10 +181,10 @@ function shanghaiHour(): number {
 
 function getRoutine(): Routine {
   const h = shanghaiHour();
-  if (h >= 7 && h < 9) return { scene: 'run', label: '上海的早上，Lucy 一般在晨跑' };
-  if (h >= 9 && h < 19) return { scene: 'desk', label: '工作时间，她在搭 agent、画流程图' };
-  if (h >= 19) return { scene: 'night', label: '晚上是她写小说的时间' };
-  return { scene: 'sleep', label: '上海已经很晚了，她睡着了' };
+  if (h >= 7 && h < 9) return { scene: 'run', label: 'pet.routine.run' };
+  if (h >= 9 && h < 19) return { scene: 'desk', label: 'pet.routine.desk' };
+  if (h >= 19) return { scene: 'night', label: 'pet.routine.night' };
+  return { scene: 'sleep', label: 'pet.routine.sleep' };
 }
 
 /** The three short orange strokes from the mascot style spec. */
@@ -193,7 +203,7 @@ function EmphasisMarks({ side }: { side: 'left' | 'right' }) {
   );
 }
 
-export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
+export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPetAgentProps) {
   const [pos, setPos] = useState(() => ({
     x: 48, // she lives at the left; the walk sprites face right, into the desktop
     y: typeof window !== 'undefined' ? Math.max(80, window.innerHeight - PET_FLOOR_OFFSET) : 600,
@@ -225,8 +235,19 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
   const [isThinking, setIsThinking] = useState(false);
 
   const [messages, setMessages] = useState<HomeMessage[]>([
-    { id: 'welcome', role: 'bot', text: PINLU_PERSONA.greeting },
+    // the welcome line is rendered in the current language (see homeMessages below)
+    { id: 'welcome', role: 'bot', text: '' },
   ]);
+
+  const { lang, t } = useLang();
+  // timers and async replies read the language at the moment they fire
+  const langRef = useRef(lang);
+  langRef.current = lang;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const homeMessages = messages.map((m) =>
+    m.id === 'welcome' ? { ...m, text: tx(PINLU_PERSONA.greeting, lang) } : m
+  );
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const snapshotRef = useRef<HTMLCanvasElement | null>(null);
@@ -345,7 +366,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       // Desk work or night writing, depending on the hour.
       if ((r.scene === 'desk' || r.scene === 'night') && Math.random() < 0.3) {
         setMood('activity');
-        triggerToast(r.label, 3200);
+        triggerToast(tRef.current(r.label), 3200);
         stopActivity();
         activityTimerRef.current = window.setTimeout(() => {
           setMood((cur) => (cur === 'activity' ? 'idle' : cur));
@@ -523,7 +544,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
           syncPos(true);
         });
         flashMood('happy', 1300);
-        triggerToast('呼，差点被拎飞了');
+        triggerToast(tRef.current('pet.toast.dropped'));
       }
     };
 
@@ -724,7 +745,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     // She thinks first...
     setIsThinking(true);
     setHomeMood('think');
-    const reply = generatePersonaReply(clean);
+    const reply = generatePersonaReply(clean, langRef.current);
     const parts = splitReply(reply.text);
     await sleep(900 + Math.min(700, clean.length * 12));
 
@@ -757,7 +778,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
     lastInteractRef.current = Date.now();
     if (mood === 'sleep') {
       flashMood('happy', 1200);
-      triggerToast('嗯？醒啦');
+      triggerToast(t('pet.toast.woke'));
       return;
     }
     if (lastStrokeXRef.current !== null && Math.abs(e.clientX - lastStrokeXRef.current) > 10) {
@@ -766,7 +787,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         petStrokeCountRef.current = 0;
         stopActivity();
         flashMood('happy', 1500);
-        triggerToast('蹭蹭，点我聊聊 Lucy 吧');
+        triggerToast(t('pet.toast.petted'));
       }
     }
     lastStrokeXRef.current = e.clientX;
@@ -825,7 +846,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
 
   const openLeft = pos.x > (typeof window !== 'undefined' ? window.innerWidth / 2 : 600);
   const statusLabel =
-    mood === 'activity' ? routine.label : mood === 'sleep' ? '睡着了，摸摸她就会醒' : '拎起我，或者点我去她家聊天';
+    mood === 'activity' ? t(routine.label) : mood === 'sleep' ? t('pet.status.sleep') : t('pet.status.idle');
 
   if (phase !== 'desk') {
     return (
@@ -833,9 +854,9 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
         <LuciaHome
           night={homeNight}
           mood={homeMood}
-          messages={messages}
+          messages={homeMessages}
           isThinking={isThinking}
-          quickPrompts={PINLU_PERSONA.quickPrompts}
+          quickPrompts={PINLU_PERSONA.quickPrompts.map((q) => tx(q, lang))}
           onAsk={askQuestion}
           onAction={(appId) => leaveHome(() => onOpenApp(appId))}
           onLeave={() => leaveHome()}
@@ -876,7 +897,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
       }}
       className={`pointer-events-none fixed ${falling ? 'transition-transform duration-500 ease-[cubic-bezier(0.5,0,0.75,0)]' : ''} ${
         mood === 'drag' ? 'z-[70]' : 'z-40'
-      }`}
+      } ${tucked ? 'invisible opacity-0' : ''}`}
     >
       {/* Micro status toast */}
       {microToast && !showGreeting && (
@@ -913,8 +934,8 @@ export function DeskPetAgent({ bootFinished, onOpenApp }: DeskPetAgentProps) {
               <X className="h-3 w-3" />
             </button>
           </div>
-          <p className="text-[12px] leading-relaxed text-stone-700">{PINLU_PERSONA.greeting}</p>
-          <div className="mt-2 text-[11px] font-medium text-[#2F5DA8]">点我去我家坐坐，也可以直接把桌面撕开</div>
+          <p className="text-[12px] leading-relaxed text-stone-700">{tx(PINLU_PERSONA.greeting, lang)}</p>
+          <div className="mt-2 text-[11px] font-medium text-[#2F5DA8]">{t('pet.greetingCta')}</div>
         </div>
       )}
 

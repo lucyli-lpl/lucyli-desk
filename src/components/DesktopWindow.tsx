@@ -82,10 +82,10 @@ export function DesktopWindow({
 
   const style: React.CSSProperties = isMaximized
     ? {
-        top: 32,
+        top: 40,
         left: 8,
         right: 8,
-        bottom: 84,
+        bottom: 88,
         zIndex,
       }
     : {

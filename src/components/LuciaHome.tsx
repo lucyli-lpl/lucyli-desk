@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { tx, useLang } from '../i18n';
+import type { StringKey } from '../i18n/strings';
 import { ArrowUpRight, LogOut, Send } from 'lucide-react';
 import type { BotReply } from '../data/persona';
 
@@ -38,12 +40,12 @@ const SEAT = { left: 448, bottom: 70, height: 360 };
  * Positions are in stage units: left edge, bottom edge (y of the surface it rests on), width.
  */
 const PROPS = [
-  { id: 'manuscript', label: '手稿', question: '她写什么样的小说？', left: 66, bottom: 230, width: 128, aspect: 395 / 420 },
-  { id: 'plush', label: '毛绒玩偶', question: '她在琢磨什么 AI 硬件？', left: 300, bottom: 908, width: 116, aspect: 306 / 417 },
-  { id: 'frame', label: '相框', question: '说说她的背景？', left: 232, bottom: 622, width: 122, aspect: 298 / 374 },
-  { id: 'laptop', label: '电脑', question: '她最近在做什么 AI 项目？', left: 1440, bottom: 532, width: 175, aspect: 360 / 440 },
-  { id: 'shoes', label: '跑鞋', question: '她的一天是怎么过的？', left: 36, bottom: 905, width: 172, aspect: 296 / 454 },
-  { id: 'mailbox', label: '信箱', question: '怎么联系她？', left: 74, bottom: 358, width: 100, aspect: 358 / 359 },
+  { id: 'manuscript', label: { en: 'Manuscript', zh: '手稿' }, question: { en: 'What kind of novel does she write?', zh: '她写什么样的小说？' }, left: 66, bottom: 230, width: 128, aspect: 395 / 420 },
+  { id: 'plush', label: { en: 'Plush', zh: '毛绒玩偶' }, question: { en: 'What AI hardware is she dreaming up?', zh: '她在琢磨什么 AI 硬件？' }, left: 300, bottom: 908, width: 116, aspect: 306 / 417 },
+  { id: 'frame', label: { en: 'Photo frame', zh: '相框' }, question: { en: 'Tell me about her background', zh: '说说她的背景？' }, left: 232, bottom: 622, width: 122, aspect: 298 / 374 },
+  { id: 'laptop', label: { en: 'Laptop', zh: '电脑' }, question: { en: 'What AI projects is she working on?', zh: '她最近在做什么 AI 项目？' }, left: 1440, bottom: 532, width: 175, aspect: 360 / 440 },
+  { id: 'shoes', label: { en: 'Running shoes', zh: '跑鞋' }, question: { en: 'What does her day look like?', zh: '她的一天是怎么过的？' }, left: 36, bottom: 905, width: 172, aspect: 296 / 454 },
+  { id: 'mailbox', label: { en: 'Mailbox', zh: '信箱' }, question: { en: 'How can I reach her?', zh: '怎么联系她？' }, left: 74, bottom: 358, width: 100, aspect: 358 / 359 },
 ] as const;
 
 /** Her little corner: a low tray within arm's reach of the cushion. Decor only, not clickable. */
@@ -72,10 +74,10 @@ const SEATED = {
 /** Lying on her stomach in front of the cushion, writing in her notebook. */
 const LIE = { left: 470, bottom: 908, height: 220 };
 
-const ACTIVITY_LABEL: Record<Activity, string> = {
-  write: 'Lucia 趴着在本子上写写画画',
-  hug: 'Lucia 抱着毛绒发呆',
-  eggtart: 'Lucia 在吃蛋挞',
+const ACTIVITY_LABEL: Record<Activity, StringKey> = {
+  write: 'home.act.write',
+  hug: 'home.act.hug',
+  eggtart: 'home.act.eggtart',
 };
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -121,6 +123,7 @@ export function LuciaHome({
   arriving,
 }: LuciaHomeProps) {
   const { w, h } = useViewport();
+  const { lang, t } = useLang();
   const [input, setInput] = useState('');
   const [hoverProp, setHoverProp] = useState<string | null>(null);
   const [gaze, setGaze] = useState<Gaze>('right');
@@ -307,7 +310,13 @@ export function LuciaHome({
     ...(mood === 'idle' && activity === 'hug' ? ['plush'] : []),
   ]);
   const luciaLabel =
-    mood === 'think' ? 'Lucia 正在想' : mood.startsWith('talk') ? 'Lucia 正在说话' : activity ? ACTIVITY_LABEL[activity] : 'Lucia';
+    mood === 'think'
+      ? t('home.thinking')
+      : mood.startsWith('talk')
+        ? t('home.talking')
+        : activity
+          ? t(ACTIVITY_LABEL[activity])
+          : 'Lucia';
 
   const luciaStyle = isNarrow
     ? { left: 12, bottom: `calc(62vh + 6px)`, height: 150 }
@@ -323,7 +332,7 @@ export function LuciaHome({
       // same colour as the top edge of the room art, so the wall continues seamlessly above it
       style={{ background: night ? '#D2B49A' : '#F4E6D2' }}
       role="dialog"
-      aria-label="Lucia 的家"
+      aria-label={t('home.aria')}
     >
       <img
         src={night ? '/home/room-night.webp' : '/home/room-day.webp'}
@@ -345,12 +354,12 @@ export function LuciaHome({
             <button
               key={p.id}
               type="button"
-              aria-label={`${p.label}：${p.question}`}
+              aria-label={`${tx(p.label, lang)}: ${tx(p.question, lang)}`}
               onMouseEnter={() => setHoverProp(p.id)}
               onMouseLeave={() => setHoverProp((cur) => (cur === p.id ? null : cur))}
               onFocus={() => setHoverProp(p.id)}
               onBlur={() => setHoverProp((cur) => (cur === p.id ? null : cur))}
-              onClick={() => settled && !isThinking && submit(p.question)}
+              onClick={() => settled && !isThinking && submit(tx(p.question, lang))}
               className="group absolute p-0 focus:outline-none"
               style={{ left, top, width: w, height: hgt }}
             >
@@ -368,7 +377,7 @@ export function LuciaHome({
                 <span className={`liquid-glass-pill pointer-events-none absolute -top-8 whitespace-nowrap ${left < 90 ? 'left-0' : 'left-1/2 -translate-x-1/2'} rounded-full px-2.5 py-1 text-[11px] font-medium text-stone-700`}
                   style={left < 90 ? { marginLeft: Math.max(0, 10 - left) } : undefined}
                 >
-                  {p.question}
+                  {tx(p.question, lang)}
                 </span>
               )}
             </button>
@@ -459,7 +468,7 @@ export function LuciaHome({
             <div>
               <div className="text-[15px] font-bold tracking-[-0.01em]">Lucia</div>
               <div className="text-[11.5px] text-[#2B2320]/55">
-                {night ? '上海这会儿是晚上，她刚被你叫醒' : '坐下聊聊 Lucy 吧'}
+                {night ? t('home.subNight') : t('home.subDay')}
               </div>
             </div>
           </div>
@@ -468,7 +477,7 @@ export function LuciaHome({
             className="inline-flex items-center gap-1 rounded-full border-2 border-[#2B2320] bg-[#F6EFE3] px-3 py-1 text-[12px] font-semibold transition hover:-translate-y-0.5 hover:bg-[#F3E2C7]"
           >
             <LogOut className="h-3.5 w-3.5" />
-            回到桌面
+            {t('home.leave')}
           </button>
         </div>
 
@@ -518,7 +527,7 @@ export function LuciaHome({
             ))}
           </div>
         ) : (
-          <div className="px-6 pb-2 text-[12px] text-[#2B2320]/50">房间里的东西都可以点，点一下就是问我一个问题</div>
+          <div className="px-6 pb-2 text-[12px] text-[#2B2320]/50">{t('home.hint')}</div>
         )}
 
         <form
@@ -538,12 +547,12 @@ export function LuciaHome({
             onCompositionUpdate={onType}
             onFocus={() => payAttention('right')}
             onPointerDown={() => payAttention('right')}
-            placeholder="问点关于 Lucy 的事..."
+            placeholder={t('home.placeholder')}
             className="flex-1 bg-transparent text-[14px] placeholder:text-[#2B2320]/40 focus:outline-none"
           />
           <button
             type="submit"
-            aria-label="发送"
+            aria-label={t('home.send')}
             className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#2B2320] bg-[#2F5DA8] text-white transition hover:-translate-y-0.5"
           >
             <Send className="h-3.5 w-3.5" />
