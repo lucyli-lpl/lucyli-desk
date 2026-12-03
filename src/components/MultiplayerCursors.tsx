@@ -1,3 +1,4 @@
+import { isCoarsePointer } from '../lib/useViewport';
 import { useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -215,7 +216,8 @@ export function MultiplayerCursors({ onOnlineCountChange }: MultiplayerCursorsPr
       ))}
 
       {/* Self prominent Figma-style cursor (hotspot aligned to SVG arrow tip at 5.5, 3.5) */}
-      {selfVisible && selfPos && (
+      {/* no drawn cursor on touch screens: a tap is not a pointer */}
+      {selfVisible && selfPos && !isCoarsePointer() && (
         <div
           style={{
             transform: `translate3d(${selfPos.x - 5.5}px, ${selfPos.y - 3.5}px, 0)`,

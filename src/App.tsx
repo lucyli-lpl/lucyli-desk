@@ -18,6 +18,9 @@ import { LostArchiveApp } from './components/apps/LostArchiveApp';
 import { ShipLogApp } from './components/apps/ShipLogApp';
 import { WorksFinderApp } from './components/apps/WorksFinderApp';
 import { addDecision, loadWorkspace, saveProject } from './lib/storage';
+import { useViewport } from './lib/useViewport';
+import { useLang } from './i18n';
+import type { StringKey } from './i18n/strings';
 import type { DecisionLog, LaunchPlaybook, Project } from './types';
 
 type AppId = 'works' | 'shiplog' | 'about' | 'terminal';
@@ -93,28 +96,35 @@ function getInitialIconPositions(): Record<AppId, IconPos> {
   };
 }
 
+/** Window subtitles that change with the language (the others are names). */
+const WINDOW_SUB: Partial<Record<AppId, StringKey>> = {
+  works: 'win.works.sub',
+  shiplog: 'win.shiplog.sub',
+  about: 'win.about.sub',
+};
+
 const DESKTOP_APPS = [
   {
     id: 'works' as AppId,
-    label: 'Works',
+    label: 'app.works' as StringKey,
     icon: FolderOpen,
     gradient: 'from-sky-400 to-blue-500',
   },
   {
     id: 'shiplog' as AppId,
-    label: 'ShipLog',
+    label: 'app.shiplog' as StringKey,
     icon: Rocket,
     gradient: 'from-emerald-400 to-teal-600',
   },
   {
     id: 'about' as AppId,
-    label: 'About Me',
+    label: 'app.about' as StringKey,
     icon: NotebookPen,
     gradient: 'from-amber-400 to-orange-500',
   },
   {
     id: 'terminal' as AppId,
-    label: 'Lost Archive',
+    label: 'app.terminal' as StringKey,
     icon: TerminalSquare,
     gradient: 'from-zinc-700 to-zinc-900',
   },
@@ -122,6 +132,8 @@ const DESKTOP_APPS = [
 
 export default function App() {
   const [showBoot, setShowBoot] = useState(true);
+  const { w: vw, isMobile } = useViewport();
+  const { t } = useLang();
   const [onlineCount, setOnlineCount] = useState(1);
   const [windows, setWindows] = useState<Record<AppId, WindowState>>(INITIAL_WINDOWS);
   const [topZ, setTopZ] = useState(20);
@@ -319,27 +331,35 @@ export default function App() {
       />
 
       {/* Center Minimal Editorial Hero Intro on Desktop */}
-      <main className="pointer-events-none fixed inset-0 z-0 flex flex-col items-center justify-center px-6 pb-10 text-center">
+      <main className="pointer-events-none fixed inset-0 z-0 flex flex-col items-center justify-center px-6 pb-[40vh] pt-28 text-center sm:pb-10 sm:pt-0">
         <h1 className="max-w-3xl text-[36px] font-bold tracking-[-0.035em] leading-[1.18] text-black sm:text-[52px]">
-          I am Lucy,
+          {t('hero.line1')}
           <br />
-          AI PM building{' '}
-          <span className="inline-block border-b-[3px] border-black/20 pb-0.5">agents</span>
-          .
+          {t('hero.line2')}{' '}
+          <span className="inline-block border-b-[3px] border-black/20 pb-0.5">{t('hero.word')}</span>
+          {t('hero.line2b')}
         </h1>
       </main>
 
       {/* Draggable Desktop Icons */}
       {DESKTOP_APPS.map((app) => {
         const Icon = app.icon;
-        const pos = iconPositions[app.id];
+        // On phones the icons sit in one row under the menu bar and open with a single tap.
+        const idx = DESKTOP_APPS.indexOf(app);
+        const pos = isMobile
+          ? { x: 12 + (idx * (vw - 24 - 80)) / (DESKTOP_APPS.length - 1), y: 44 }
+          : iconPositions[app.id];
         const isSelected = selectedIcon === app.id;
         return (
           <button
             key={app.id}
             style={{ left: pos.x, top: pos.y }}
+            onClick={() => {
+              if (isMobile) focusWindow(app.id);
+            }}
             onMouseDown={(e) => {
               e.stopPropagation();
+              if (isMobile) return;
               setSelectedIcon(app.id);
               iconDragRef.current = {
                 id: app.id,
@@ -367,7 +387,7 @@ export default function App() {
                   : 'text-zinc-800 drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]'
               }`}
             >
-              {app.label}
+              {t(app.label)}
             </span>
           </button>
         );
@@ -400,14 +420,14 @@ export default function App() {
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setWidgetDocked(true)}
-                title="收回到 Dock"
+                title={t('widget.dockBack')}
                 className="rounded-md p-1 text-zinc-400 hover:bg-black/[0.06] hover:text-zinc-800"
               >
                 <ArrowDownToLine className="h-3.5 w-3.5" />
               </button>
               <button
                 onClick={() => focusWindow('shiplog')}
-                title="打开完整看板"
+                title={t('widget.openBoard')}
                 className="rounded-md p-1 text-zinc-400 hover:bg-black/[0.06] hover:text-zinc-800"
               >
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -423,11 +443,11 @@ export default function App() {
             <div className="text-xl font-semibold tracking-tight text-zinc-900">
               {shippedCount}
               <span className="ml-1 text-xs font-normal text-zinc-400">
-                / {projects.length || 6} shipped
+                / {projects.length || 6} {t('widget.shipped')}
               </span>
             </div>
             <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-              {decisions.length} logs
+              {t('widget.logs', { n: decisions.length })}
             </span>
           </div>
           {currentFocus && (
@@ -437,7 +457,7 @@ export default function App() {
               }}
               className="mt-2.5 rounded-xl bg-black/[0.035] p-2.5"
             >
-              <div className="text-[10px] font-medium text-zinc-400">NOW BUILDING</div>
+              <div className="text-[10px] font-medium text-zinc-400">{t('widget.nowBuilding')}</div>
               <div className="mt-0.5 truncate text-[12px] font-semibold text-zinc-800">
                 {currentFocus.title}
               </div>
@@ -459,10 +479,10 @@ export default function App() {
           <DesktopWindow
             key={win.id}
             id={win.id}
-            title={win.title}
-            subtitle={win.subtitle}
+            title={win.id === 'works' || win.id === 'shiplog' ? t(`app.${win.id}`) : win.title}
+            subtitle={WINDOW_SUB[win.id] ? t(WINDOW_SUB[win.id]!) : win.subtitle}
             isActive={activeId === win.id}
-            isMaximized={win.isMaximized}
+            isMaximized={win.isMaximized || isMobile}
             zIndex={win.zIndex}
             initialGeometry={win.geometry}
             darkChrome={win.darkChrome}
@@ -494,22 +514,28 @@ export default function App() {
       })}
 
       {/* Interactive Cartoon Desk Pet + Lucy Persona Agent Bot */}
-      <DeskPetAgent bootFinished={!showBoot} onOpenApp={handleOpenApp} />
+      <DeskPetAgent
+        bootFinished={!showBoot}
+        onOpenApp={handleOpenApp}
+        tucked={isMobile && Object.values(windows).some((w) => w.isOpen && !w.isMinimized)}
+      />
 
       {/* Bottom macOS Dock with Magnification + Tear-off ShipLog Widget */}
       <Dock
         items={DESKTOP_APPS.map((app) => ({
           ...app,
+          label: t(app.label),
           isOpen: windows[app.id].isOpen,
           isMinimized: windows[app.id].isMinimized,
         }))}
         onClickItem={handleOpenApp}
-        widgetDocked={widgetDocked}
+        widgetDocked={widgetDocked && !isMobile}
+        compact={isMobile}
         isDraggingWidget={isDraggingWidget}
         widgetSummary={{
           shippedCount,
           totalCount: projects.length || 6,
-          focusTitle: currentFocus?.title ?? 'All Shipped',
+          focusTitle: currentFocus?.title ?? t('widget.allShipped'),
           focusProgress: currentFocus?.progress ?? 100,
         }}
         onStartWidgetTearOff={(e) => {
