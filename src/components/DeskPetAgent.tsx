@@ -120,7 +120,27 @@ const IDLE_SLEEP_MS = 30000;
 const ACTIVITY_MS = 18000;
 /** Side-view walk cycle (faces right): stride, passing, other stride, passing. */
 const WALK_CYCLE: SpriteKey[] = ['walk-a', 'walk-pass', 'walk-b', 'walk-pass'];
-const WALK_FRAME_MS = 170;
+/**
+ * Walk and crawl cycles are driven by distance, not by a timer: a new frame every STEP px,
+ * so her legs keep pace with the ground (no skating) and frames change on the same animation
+ * frame as the movement. All frames stay mounted and are swapped by opacity, so a change never
+ * waits on image decoding or a React render.
+ */
+const STEP_PX = { walk: 11, crawl: 9 };
+/**
+ * Per-frame vertical nudge in px (positive = down): lines the supporting foot up with the floor
+ * (the drawings have slightly different empty space under the feet).
+ */
+const FRAME_NUDGE: Partial<Record<SpriteKey, number>> = {
+  'walk-a': 1.2,
+  'walk-pass': 2.0,
+  'walk-b': 0.8,
+  'crawl-a': 0.4,
+  'crawl-b': 1.5,
+};
+/** width / height of the walk and crawl drawings (all frames of a cycle share one canvas) */
+const CYCLE_ASPECT = { walk: 197 / 320, crawl: 268 / 260 };
+const CYCLE_FRAMES = { walk: ['walk-a', 'walk-pass', 'walk-b'] as SpriteKey[], crawl: ['crawl-a', 'crawl-b'] as SpriteKey[] };
 /** On top of the dock she crawls on hands and knees. */
 const CRAWL_CYCLE: SpriteKey[] = ['crawl-a', 'crawl-b', 'crawl-a', 'crawl-b'];
 const PRELOAD = [
@@ -209,7 +229,10 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
     y: typeof window !== 'undefined' ? Math.max(80, window.innerHeight - PET_FLOOR_OFFSET) : 600,
   }));
   const [facing, setFacing] = useState<'left' | 'right'>('right');
-  const [walkFrame, setWalkFrame] = useState(0);
+  /** The mounted cycle frames (walk or crawl); the movement loop shows one at a time. */
+  const cycleRef = useRef<HTMLDivElement | null>(null);
+  const strideRef = useRef(0);
+  const shownFrameRef = useRef<string>('');
   /** Which part of getting on/off the dock she is in; null while on level ground. */
   const [climb, setClimb] = useState<'reach' | 'knee' | 'sit' | 'hop' | 'land' | null>(null);
   const climbRef = useRef<typeof climb>(null);
@@ -275,6 +298,30 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
     posRef.current = { x, y };
     if (boxRef.current) boxRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   };
+  /** Advance the walk/crawl cycle by the distance just covered and show the matching frame. */
+  const showCycleFrame = (dist: number, crawling: boolean) => {
+    const el = cycleRef.current;
+    if (!el) return;
+    const kind = crawling ? 'crawl' : 'walk';
+    strideRef.current += dist;
+    const cycle = crawling ? CRAWL_CYCLE : WALK_CYCLE;
+    const steps = strideRef.current / STEP_PX[kind];
+    const key = cycle[Math.floor(steps) % cycle.length];
+    if (shownFrameRef.current !== key) {
+      shownFrameRef.current = key;
+      for (const img of Array.from(el.children) as HTMLElement[]) {
+        img.style.opacity = img.dataset.frame === key ? '1' : '0';
+      }
+    }
+    // Between drawings the body keeps moving every animation frame: it rises through each
+    // passing frame and sways a little from side to side over a full stride. Only 3 drawings,
+    // but the motion never stops, which is what reads as smooth.
+    const lift = crawling ? 0.8 : 1.6;
+    const bob = (lift * (1 - Math.cos(Math.PI * (steps - 0.5)))) / 2;
+    const sway = (crawling ? 0.6 : 1.4) * Math.sin((Math.PI * steps) / 2);
+    el.style.transform = `translateY(${(FRAME_NUDGE[key] ?? 0) - bob}px) rotate(${sway}deg)`;
+  };
+
   /** Occasionally copy the live position into React state (for bubble placement etc). */
   const lastSyncRef = useRef(0);
   const syncPos = (force = false) => {
@@ -487,6 +534,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
               syncPos(true);
             } else {
               movePet(x + dir * speed * dt, y);
+              showCycleFrame(speed * dt, ahead.onDock);
               syncPos();
             }
           }
@@ -793,12 +841,6 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
     lastStrokeXRef.current = e.clientX;
   };
 
-  // Step through the walk cycle while she walks.
-  useEffect(() => {
-    if (mood !== 'walk' || routine.scene === 'run') return;
-    const t = window.setInterval(() => setWalkFrame((f) => (f + 1) % WALK_CYCLE.length), WALK_FRAME_MS);
-    return () => window.clearInterval(t);
-  }, [mood, routine.scene]);
 
   // ----- derived view state -----
   const sprite: SpriteKey = (() => {
@@ -815,9 +857,9 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
         if (climb === 'sit') return 'sit-edge';
         if (climb === 'hop') return 'hop';
         if (climb === 'land') return 'land';
-        if (onDock) return CRAWL_CYCLE[walkFrame];
+        if (onDock) return 'crawl-a';
         if (routine.scene === 'run') return 'run';
-        return WALK_CYCLE[walkFrame];
+        return 'walk-a';
       default:
         return 'idle';
     }
@@ -826,6 +868,13 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
   // Side-view sprites (run and walk) face right natively; mirror them to walk left.
   const SIDE_VIEW: SpriteKey[] = ['run', 'walk-a', 'walk-pass', 'walk-b', 'crawl-a', 'crawl-b', 'climb-reach', 'climb-knee', 'sit-edge', 'hop', 'land'];
   const flip = SIDE_VIEW.includes(sprite) && facing === 'left';
+  const cycleKind: 'walk' | 'crawl' | null =
+    mood === 'walk' && !climb && sprite !== 'run' ? (onDock ? 'crawl' : 'walk') : null;
+  // A new cycle starts from its first frame.
+  useEffect(() => {
+    shownFrameRef.current = '';
+    strideRef.current = 0;
+  }, [cycleKind]);
 
   const animClass =
     mood === 'drag'
@@ -837,7 +886,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
             ? climb === 'reach'
               ? 'animate-pet-climb'
               : ''
-            : 'animate-pet-step'
+            : ''
         : mood === 'happy'
           ? 'animate-pet-jump'
           : mood === 'sleep'
@@ -909,7 +958,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
       {/* Micro status toast */}
       {microToast && !showGreeting && (
         <div
-          className={`liquid-glass-pill absolute -top-8 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-medium text-stone-700 ${
+          className={`pet-glass-pill absolute -top-8 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-medium text-stone-700 ${
             openLeft ? 'right-2' : 'left-2'
           }`}
         >
@@ -921,7 +970,7 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
       {showGreeting && (
         <div
           onClick={() => enterHome()}
-          className="liquid-glass pointer-events-auto absolute w-64 rounded-2xl p-3.5 text-left transition-all duration-300"
+          className="pet-glass pointer-events-auto absolute w-64 rounded-2xl p-3.5 text-left transition-opacity duration-300"
           style={{ bottom: BOX_H + 6, left: greetingLeft }}
         >
           <div className="mb-1 flex items-center justify-between">
@@ -957,36 +1006,54 @@ export function DeskPetAgent({ bootFinished, onOpenApp, tucked = false }: DeskPe
 
         {/* Ground shadow */}
         <div
-          className={`pointer-events-none absolute bottom-0 h-2.5 rounded-full bg-[#2B2320]/15 blur-[3px] transition-all duration-300 ${
+          className={`pet-ground-shadow pointer-events-none absolute bottom-0 h-3 transition-[width,opacity] duration-300 ${
             mood === 'drag' || climb ? 'w-8 opacity-0' : mood === 'sleep' ? 'w-24 opacity-70' : 'w-16 opacity-70'
           }`}
         />
 
         <div
-          className="relative"
+          className="pet-anim pointer-events-auto relative touch-none select-none"
           style={{ height: SPRITES[sprite].height, transform: flip ? 'scaleX(-1)' : undefined }}
+          onMouseMove={handlePetting}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            lastInteractRef.current = Date.now();
+            dragRef.current = {
+              startX: e.clientX,
+              startY: e.clientY,
+              origX: posRef.current.x,
+              origY: posRef.current.y,
+              moved: false,
+            };
+          }}
         >
-          <img
-            key={sprite.startsWith('walk') ? 'walk' : sprite.startsWith('crawl') ? 'crawl' : sprite}
-            src={SPRITES[sprite].src}
-            alt={`Lucia: ${statusLabel}`}
-            title={statusLabel}
-            draggable={false}
-            onMouseMove={handlePetting}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              lastInteractRef.current = Date.now();
-              dragRef.current = {
-                startX: e.clientX,
-                startY: e.clientY,
-                origX: posRef.current.x,
-                origY: posRef.current.y,
-                moved: false,
-              };
-            }}
-            className={`pet-anim pointer-events-auto h-full w-auto select-none touch-none ${animClass}`}
-          />
+          {cycleKind ? (
+            // Walking or crawling: every frame mounted, the movement loop shows one (see showCycleFrame).
+            <div ref={cycleRef} className="relative h-full origin-bottom" style={{ width: SPRITES[sprite].height * CYCLE_ASPECT[cycleKind] }}>
+              {CYCLE_FRAMES[cycleKind].map((k, i) => (
+                <img
+                  key={k}
+                  data-frame={k}
+                  src={SPRITES[k].src}
+                  alt={i === 0 ? `Lucia: ${statusLabel}` : ''}
+                  title={statusLabel}
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full select-none"
+                  style={{ opacity: i === 0 ? 1 : 0 }}
+                />
+              ))}
+            </div>
+          ) : (
+            <img
+              key={sprite}
+              src={SPRITES[sprite].src}
+              alt={`Lucia: ${statusLabel}`}
+              title={statusLabel}
+              draggable={false}
+              className={`pet-anim h-full w-auto select-none ${animClass}`}
+            />
+          )}
           {/* The speech-bubble hair clip glows softly while she sleeps */}
           {mood === 'sleep' && (
             <span
