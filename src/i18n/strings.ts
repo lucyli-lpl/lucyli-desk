@@ -38,15 +38,15 @@ export const STRINGS = {
   'pet.toast.woke': { en: 'Hm? I am awake', zh: '嗯？醒啦' },
   'pet.toast.petted': { en: 'Hehe. Tap me to talk about Lucy', zh: '蹭蹭，点我聊聊 Lucy 吧' },
   'pet.status.sleep': { en: 'Asleep. Stroke her to wake her up', zh: '睡着了，摸摸她就会醒' },
-  'pet.status.idle': { en: 'Pick me up, or tap me to visit her place', zh: '拎起我，或者点我去她家聊天' },
-  'pet.greetingCta': { en: 'Tap me to visit my place, or just tear the desktop open', zh: '点我去我家坐坐，也可以直接把桌面撕开' },
+  'pet.status.idle': { en: 'Tap me for a tour of her work, or pick me up', zh: '点我带你逛她的作品，也可以把我拎起来' },
+  'pet.greetingCta': { en: "Tap me, then the laptop in my room: I'll show you what Lucy is building", zh: '点我去我房间，再点一下电脑，我带你看 Lucy 在做什么' },
 
   // Lucia's home
   'home.aria': { en: "Lucia's home", zh: 'Lucia 的家' },
   'home.subDay': { en: "Let's talk about Lucy", zh: '坐下聊聊 Lucy 吧' },
   'home.subNight': { en: "It's night in Shanghai, you just woke her up", zh: '上海这会儿是晚上，她刚被你叫醒' },
   'home.leave': { en: 'Back to desktop', zh: '回到桌面' },
-  'home.hint': { en: 'Everything in the room is clickable: each thing asks me a question', zh: '房间里的东西都可以点，点一下就是问我一个问题' },
+  'home.hint': { en: 'Everything in the room asks me a question. Start with the laptop', zh: '房间里每样东西都能点，点一下就是问我一个问题，先从电脑开始吧' },
   'home.placeholder': { en: 'Ask me something about Lucy...', zh: '问点关于 Lucy 的事...' },
   'home.send': { en: 'Send', zh: '发送' },
   'home.thinking': { en: 'Lucia is thinking', zh: 'Lucia 正在想' },
