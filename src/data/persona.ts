@@ -26,12 +26,12 @@ export const PINLU_PERSONA: PersonaConfig = {
   zodiac: { en: 'Aries', zh: '白羊座' },
   resumeUrl: '', // 简历改好后填入 URL 或 '/resume.pdf'
   greeting: {
-    en: "Hi, I'm Lucia, Lucy's little desktop double. Come over to my place: we can talk about her AI work, her product taste or her background.",
-    zh: '嗨，我是 Lucia，Lucy 的桌面小分身。来我家坐坐吧，可以聊聊她的 AI 作品、产品品味或者背景。',
+    en: "Hi, I'm Lucia, Lucy's desktop double, and I show visitors around her work. Ask me anything about what she builds, her product taste or her background.",
+    zh: '嗨，我是 Lucia，Lucy 的桌面小分身，也负责带访客逛她的作品。她做的东西、产品品味、背景，都可以问我。',
   },
   quickPrompts: [
-    { en: 'Who is Lucy, and what is she like?', zh: '先介绍一下 Lucy 和她的性格？' },
     { en: 'Which work on this desktop should I see first?', zh: '这台桌面里最推荐先看哪个作品？' },
+    { en: 'Who is Lucy, and what is she like?', zh: '先介绍一下 Lucy 和她的性格？' },
     { en: 'What does she insist on in AI products?', zh: '她对 AI 产品品味有什么坚持？' },
     { en: 'How can I see her resume or contact her?', zh: '怎么看她的简历或联系她？' },
   ],

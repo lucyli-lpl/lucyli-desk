@@ -123,9 +123,12 @@ export function LuciaHome({
   arriving,
 }: LuciaHomeProps) {
   const { w, h } = useViewport();
+  const vw = w;
   const { lang, t } = useLang();
   const [input, setInput] = useState('');
   const [hoverProp, setHoverProp] = useState<string | null>(null);
+  // Until the visitor asks anything, the laptop shows its question: the shortest path to her work.
+  const [pointLaptop, setPointLaptop] = useState(true);
   const [gaze, setGaze] = useState<Gaze>('right');
   const [blink, setBlink] = useState(false);
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -189,6 +192,7 @@ export function LuciaHome({
   const submit = (text: string) => {
     if (!text.trim()) return;
     onAsk(text);
+    setPointLaptop(false);
     setInput('');
     setActivity(null);
     lastAttentionRef.current = Date.now();
@@ -349,7 +353,7 @@ export function LuciaHome({
           const hgt = w * p.aspect;
           const left = stageLeft + p.left * scale;
           const top = stageTop + p.bottom * scale - hgt;
-          const active = hoverProp === p.id;
+          const active = hoverProp === p.id || (pointLaptop && settled && !hoverProp && p.id === 'laptop');
           return (
             <button
               key={p.id}
@@ -361,7 +365,8 @@ export function LuciaHome({
               onBlur={() => setHoverProp((cur) => (cur === p.id ? null : cur))}
               onClick={() => settled && !isThinking && submit(tx(p.question, lang))}
               className="group absolute p-0 focus:outline-none"
-              style={{ left, top, width: w, height: hgt }}
+              // a raised prop's question floats above the chat bubble, so it is never half hidden
+              style={{ left, top, width: w, height: hgt, zIndex: active ? 30 : undefined }}
             >
               <img
                 src={`/home/props/${p.id}.webp`}
@@ -374,7 +379,7 @@ export function LuciaHome({
                 }`}
               />
               {active && (
-                <span className={`liquid-glass-pill pointer-events-none absolute -top-8 whitespace-nowrap ${left < 90 ? 'left-0' : 'left-1/2 -translate-x-1/2'} rounded-full px-2.5 py-1 text-[11px] font-medium text-stone-700`}
+                <span className={`liquid-glass-pill pointer-events-none absolute -top-8 whitespace-nowrap ${left < 90 ? 'left-0' : left + w > vw - 140 ? 'right-0' : 'left-1/2 -translate-x-1/2'} rounded-full px-2.5 py-1 text-[11px] font-medium text-stone-700`}
                   style={left < 90 ? { marginLeft: Math.max(0, 10 - left) } : undefined}
                 >
                   {tx(p.question, lang)}
